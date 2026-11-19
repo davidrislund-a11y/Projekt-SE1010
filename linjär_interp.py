@@ -1,5 +1,7 @@
 import numpy as np
-
+"""Detta är data tabeller från 'Stress_Concentration_tabells.pdf under kladd i projektdriven.
+Jag har interpolerat värdena för D/d = 5/3 och använt modellerna för Kt i C-2 och C-3 för att
+bestämma spänningskoncentrations faktorn i övergången vid böjning och vridning"""
 # Tabellvärden från Figur C-2: Axel med dimensionsövergång i böjning (stigande D/d)
 _DD_C2 = np.array([1.01, 1.02, 1.03, 1.05, 1.07, 1.10, 1.20, 1.50, 2.00, 3.00, 6.00])
 _A_C2  = np.array([0.91938, 0.96048, 0.98061, 0.98137, 0.97527, 0.95120, 0.97098, 0.93836, 0.90879, 0.89334, 0.87868])
