@@ -139,12 +139,83 @@ def D_axel_spk(t_eval):
     return D_boj_spk, D_vrid_spk, D_komb_spk
 
 
+### Utmattningsdimensionering och Haigh-diagram (Punkt V)
+def D_axel_utmattning(t_eval, D_start):
+    """
+    Kontrollerar utmattning vid roterande böjning (sigma_m = 0) i hålkälen x = b1,
+    med startgissning D_start = D_komb_spk, och plottar Haigh-diagrammet.
+    """
+    sigma_u  = 140e6   # Utmattningsgräns rent växlande [Pa]
+    sigma_up = 130e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
+    Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
+    nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
+    D_steg   = 0.0005  # Steglängd: 0.5 mm
+    q        = 0.74    # Känselindex [-]
+    K_d      = 1.136   # Dimensionsfaktor [-]
+    K_r      = 1.25    # Ytjämnhetsfaktor [-]
+
+    D_u = D_start  # Startgissning: krävd diameter med spänningskoncentration (D_komb_spk)
+    while True:
+        Ktb = interp.Kt_boj(rho1, D_u)
+        Kf  = 1.0 + q * (Ktb - 1.0)
+        red = 1.0 / (Kf * K_d * K_r)
+
+        sigma_u_red = sigma_u * red
+        sigma_a_max = sigma_u_red / nu
+        sigma_a_nom = sigma_b(t_eval, b1, D_u)  # Nominell böjspänning vid x = b1
+
+        if sigma_a_nom <= sigma_a_max:
+            break
+        D_u += D_steg
+
+    print("\n--- Utmattningsdimensionering (Haigh) ---")
+    print(f"Formfaktor & anvisning:       Kt_boj = {Ktb:.3f}, Kf = {Kf:.3f}")
+    print(f"Reducerad utmattningsgräns:   sigma_u,red  = {sigma_u_red/1e6:.1f} MPa")
+    print(f"Tillåten spänningsamplitud:   sigma_a,till = {sigma_a_max/1e6:.1f} MPa")
+    print(f"Arbetspunkt (nominell böj):   sigma_a = {sigma_a_nom/1e6:.1f} MPa, sigma_m = 0 MPa")
+    print(f"Krävd axeldiameter (utmattn.): D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
+
+    # --- Koordinater för Haigh-diagram [MPa] ---
+    # 1. Slät provstav (referenskurva)
+    sm_slat = np.array([0, 130, Rm / 1e6])
+    sa_slat = np.array([sigma_u / 1e6, sigma_up / 1e6, 0])
+
+    # 2. Reducerad utmattningskurva för verklig axel
+    sigma_up_red = sigma_up * red
+    sm_red = np.array([0, 130, Rm / 1e6])
+    sa_red = np.array([sigma_u_red / 1e6, sigma_up_red / 1e6, 0])
+
+    # 3. Tillåten utmattningskurva (dividerat med nu = 2.0)
+    sm_till = sm_red / nu
+    sa_till = sa_red / nu
+
+    plt.figure('Haigh-diagram')
+    plt.plot(sm_slat, sa_slat, '--', color='gray', label='Utmattningsgräns (slät provstav)')
+    plt.plot(sm_red, sa_red, 'b-', linewidth=1.8, label='Reducerad utmattningsgräns (verklig axel)')
+    plt.plot(sm_till, sa_till, 'g-', linewidth=2.2, label=f'Tillåten utmattningsgräns ($n_u = {nu}$)')
+
+    # Markera arbetspunkten (0, sigma_a_nom)
+    plt.plot(0, sigma_a_nom / 1e6, 'ko', markersize=8, zorder=5,
+             label=f'Arbetspunkt (0; {sigma_a_nom/1e6:.1f} MPa)')
+
+    plt.xlim(-15, 450)
+    plt.ylim(0, 160)
+    plt.xlabel('Medelspänning $\\sigma_m$ [MPa]')
+    plt.ylabel('Spänningsamplitud $\\sigma_a$ [MPa]')
+    plt.title(f'Haigh-diagram (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
+    plt.grid(True)
+    plt.legend(loc='upper right', fontsize='small')
+
+    return D_u, sigma_a_max
+
+
 # Kör beräkning och plotta
 t = np.linspace(0, tmax, 1000)
 x = np.linspace(0, L, 1000)
 
 D_boj, D_vrid, D_komb = D_axel(tmax, x)
 D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(tmax)
+D_slut, sigma_a_till_u = D_axel_utmattning(tmax, D_komb_spk)
 
 plt.figure('Krafter')
 plt.plot(t, a1 * t, label='Hastighet [m/s]')
@@ -182,7 +253,7 @@ plt.title(f'Nominella spänningar längs axeln (D = {D_komb*1000:.1f} mm, d = {0
 plt.grid()
 plt.legend()
 
-# Sista figuren: Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna
+# Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna
 x_kal = np.array([b1, L - b1])
 Ktb_slut = interp.Kt_boj(rho1, D_komb_spk)
 Ktv_slut = interp.Kt_vrid(rho1, D_komb_spk)
@@ -196,7 +267,6 @@ plt.plot(x, sigma_b(tmax, x, D_komb_spk) / 1e6, color='C0', label='Nominell böj
 plt.plot(x, tau_v(tmax, x, D_komb_spk) / 1e6, color='C1', label='Nominell vridspänning $\\tau_v$ [MPa]')
 plt.plot(x, sigma_eff(tmax, x, D_komb_spk) / 1e6, color='C2', linewidth=2, label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
 
-# Markera lokala spänningstoppar i hålkälarna vid x = b1 och x = L - b1
 plt.vlines(x_kal, sigma_eff(tmax, x_kal, D_komb_spk) / 1e6, seff_lokal, color='C2', linestyle=':', linewidth=1.5)
 plt.plot(x_kal, sb_lokal, 'o', color='C0', markersize=7, label=f'Lokal böjspänning $K_{{t,\\mathrm{{böj}}}}\\sigma_b$ ({sb_lokal[0]:.1f} MPa)')
 plt.plot(x_kal, tv_lokal, 's', color='C1', markersize=7, label=f'Lokal vridspänning $K_{{t,\\mathrm{{vrid}}}}\\tau_v$ ({tv_lokal[0]:.1f} MPa)')
@@ -209,4 +279,36 @@ plt.title(f'Spänningar inkl. spänningskoncentration i hålkälen (D = {D_komb_
 plt.grid()
 plt.legend(loc='best', fontsize='small')
 
+# Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna
+x_kal = np.array([b1, L - b1])
+seff_nom_kal   = sigma_eff(tmax, x_kal, D_slut) / 1e6
+seff_lokal_slut = sigma_eff_spk(tmax, x_kal, D_slut) / 1e6
+
+plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
+plt.plot(x, sigma_b(tmax, x, D_slut) / 1e6, color='C0',
+         label='Nominell böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(tmax, x, D_slut) / 1e6, color='C1',
+         label='Nominell vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(tmax, x, D_slut) / 1e6, color='C2', linewidth=2,
+         label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
+
+# Markera lokal effektivspänning i hålkälarna (med Kt_boj och Kt_vrid)
+plt.vlines(x_kal, seff_nom_kal, seff_lokal_slut, color='C2', linestyle=':', linewidth=1.5)
+plt.plot(x_kal, seff_lokal_slut, '^', color='C2', markersize=9, zorder=5,
+         label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal_slut[0]:.1f} MPa)')
+
+# Maxgränser för plastisk deformation och utmattning
+plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns plasticering $\\sigma_{{\\mathrm{{till}}}} = \\sigma_s/n_s$ ({(sigmas/ns)/1e6:.1f} MPa)')
+plt.axhline(sigma_a_till_u / 1e6, color='m', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning $\\sigma_{{a,\\mathrm{{till}}}} = \\sigma_{{u,\\mathrm{{red}}}}/n_u$ ({sigma_a_till_u/1e6:.1f} MPa)')
+
+plt.ylim(0, ((sigmas / ns) / 1e6) * 1.15)
+plt.xlabel('Position x [m]')
+plt.ylabel('Spänning [MPa]')
+plt.title(f'Slutgiltiga spänningar och maxgränser (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
+plt.grid(True)
+plt.legend(loc='upper center', fontsize='small')
+
 plt.show()
+
