@@ -1,6 +1,12 @@
+from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import linjär_interp as interp
+
+# Skapa mappen "figurer" i samma katalog som detta skript
+bas_mapp = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+fig_mapp = bas_mapp / "figurer_acceleration"
+fig_mapp.mkdir(parents=True, exist_ok=True)
 
 # Konstanter (enheter i SI: m, kg, s, N, Pa)
 L = 1.100
@@ -105,8 +111,9 @@ def D_axel(t_eval, x_vec):
     print(f"Krävd diameter (enbart böjning):      D = {D_boj*1000:.1f} mm (d = {0.6*D_boj*1000:.1f} mm)")
     print(f"Krävd diameter (enbart vridning):     D = {D_vrid*1000:.1f} mm (d = {0.6*D_vrid*1000:.1f} mm)")
     print(f"Krävd diameter (kombinerad last):     D = {D_komb*1000:.1f} mm (d = {0.6*D_komb*1000:.1f} mm)")
-    
+
     return D_boj, D_vrid, D_komb
+
 
 # Med spänningskoncentration (vid dimensionsövergångarna x = b1 och x = L - b1)
 def D_axel_spk(t_eval):
@@ -204,6 +211,7 @@ def D_axel_utmattning(t_eval, D_start):
     plt.title(f'Haigh-diagram (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
     plt.grid(True)
     plt.legend(loc='upper right', fontsize='small')
+    plt.savefig(fig_mapp / "haigh_diagram.png", dpi=300, bbox_inches="tight")
 
     return D_u, sigma_a_max
 
@@ -222,6 +230,7 @@ plt.plot(t, FD(t), label='Drevkraft [N]')
 plt.plot(t, NB(t), label='Normalkraft [N]')
 plt.grid()
 plt.legend()
+plt.savefig(fig_mapp / "krafter.png", dpi=300, bbox_inches="tight")
 
 plt.figure('Tvärkrafter')
 plt.plot(x, Tz(tmax, x), label='Tvärkraft z-led [N]')
@@ -230,6 +239,7 @@ plt.xlabel('Position x [m]')
 plt.ylabel('Tvärkraft [N]')
 plt.grid()
 plt.legend()
+plt.savefig(fig_mapp / "tvarkrafter.png", dpi=300, bbox_inches="tight")
 
 plt.figure('Moment')
 plt.plot(x, Mz(tmax, x), label='Böjmoment z-led [Nm]')
@@ -240,6 +250,7 @@ plt.xlabel('Position x [m]')
 plt.ylabel('Böjmoment [Nm]')
 plt.grid()
 plt.legend()
+plt.savefig(fig_mapp / "moment.png", dpi=300, bbox_inches="tight")
 
 plt.figure('Nominella spänningar (vid D_komb)')
 plt.plot(x, sigma_b(tmax, x, D_komb) / 1e6, label='Böjspänning $\\sigma_b$ [MPa]')
@@ -251,6 +262,7 @@ plt.ylabel('Spänning [MPa]')
 plt.title(f'Nominella spänningar längs axeln (D = {D_komb*1000:.1f} mm, d = {0.6*D_komb*1000:.1f} mm)')
 plt.grid()
 plt.legend()
+plt.savefig(fig_mapp / "nominella_spanningar.png", dpi=300, bbox_inches="tight")
 
 # Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna
 x_kal = np.array([b1, L - b1])
@@ -277,6 +289,7 @@ plt.ylabel('Spänning [MPa]')
 plt.title(f'Spänningar inkl. spänningskoncentration i hålkälen (D = {D_komb_spk*1000:.1f} mm, d = {0.6*D_komb_spk*1000:.1f} mm)')
 plt.grid()
 plt.legend(loc='best', fontsize='small')
+plt.savefig(fig_mapp / "spanningar_med_spk.png", dpi=300, bbox_inches="tight")
 
 # Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna
 seff_nom_kal    = sigma_eff(tmax, x_kal, D_slut) / 1e6
@@ -307,5 +320,7 @@ plt.ylabel('Spänning [MPa]')
 plt.title(f'Slutgiltiga spänningar och maxgränser (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
 plt.grid(True)
 plt.legend(loc='upper center', fontsize='small')
+plt.savefig(fig_mapp / "slutgiltig_spanningskontroll.png", dpi=300, bbox_inches="tight")
 
+print(f"\nAlla figurer har sparats i: {fig_mapp}")
 plt.show()
