@@ -16,7 +16,7 @@ A = 0.6          # Frontarea [m^2]
 a1 = 6.0         # Acceleration [m/s^2]
 a2 = 15.0        # Retardation [m/s^2]
 b1 = 0.150       # Hjullagerposition [m]
-r = 0.2          # Hjulradie [m]
+dh = 0.4         # Hjuldiameter [m]
 sigmas = 250e6   # Sträckgräns i Pascal (250 MPa = 250e6 Pa)
 v = 120 / 3.6    # Maxfart [m/s]
 ns = 2.5         # Säkerhetsfaktor mot plastisk deformation [-]
@@ -50,8 +50,8 @@ def Mtot(t, x):
     return np.sqrt(Mz(t, x)**2 + My(t, x)**2)
 
 def Mv(t, x):
-    # Drivkraften FD fördelas lika på bakhjulen (FD/2 per hjul) -> vridmoment ±(FD/2)*r
-    return np.where(x <= L / 2, -FD(t) * r / 2, FD(t) * r / 2)
+    # Drivkraften FD fördelas lika på bakhjulen (FD/2 per hjul) med hävstång dh/2 -> ±(FD/2)*(dh/2)
+    return np.where(x <= L / 2, -FD(t) * dh / 4, FD(t) * dh / 4)
 
 # Lokal diameter längs axeln (0.6D vid hjul/lager, D i mitten)
 def d_axel(x, D):
@@ -63,7 +63,6 @@ def sigma_b(t, x, D):
     d_x = d_axel(x, D)
     W_b = (np.pi * d_x**3) / 32
     return Mtot(t, x) / W_b
-        
 
 def tau_v(t, x, D):
     """Nominell maximal skjuvspänning pga. vridning [Pa] längs axeln."""
@@ -74,19 +73,19 @@ def tau_v(t, x, D):
 def sigma_eff(t, x, D):
     """Nominell effektivspänning enligt von Mises [Pa] längs axeln.
     Se 3.30 i boken: Detta fås då man anser den normerade spänningsvektorn ange en ny
-    huvudriktning där simga_x' = sigma_eff, sigma_y'= 0 och sigma_z'= 0 """
+    huvudriktning där sigma_x' = sigma_eff, sigma_y'= 0 och sigma_z'= 0 """
     return np.sqrt(sigma_b(t, x, D)**2 + 3 * tau_v(t, x, D)**2)
 
 def sigma_eff_spk(t, x, D):
     Ktb = interp.Kt_boj(rho1, D)
     Ktv = interp.Kt_vrid(rho1, D)
-    return np.sqrt((Ktb* sigma_b(t, x, D))**2 + 3 * (Ktv*tau_v(t, x, D))**2)
+    return np.sqrt((Ktb * sigma_b(t, x, D))**2 + 3 * (Ktv * tau_v(t, x, D))**2)
 
 
 # Utan spänningskoncentration
 def D_axel(t_eval, x_vec):
     sigma_tillaten = sigmas / ns  # Max tillåten spänning [Pa]
-    D_steg = 0.0005                # Steglängd: 1 mm (0.001 m)
+    D_steg = 0.0005                # Steglängd: 0.5 mm (0.0005 m)
 
     # 1. Erforderlig diameter för enbart böjning
     D_boj = 0.005
@@ -103,9 +102,9 @@ def D_axel(t_eval, x_vec):
     while np.max(sigma_eff(t_eval, x_vec, D_komb)) > sigma_tillaten:
         D_komb += D_steg
 
-    print(f"Krävd diameter (enbart böjning):      D = {D_boj*1000:.0f} mm (d = {0.6*D_boj*1000:.1f} mm)")
-    print(f"Krävd diameter (enbart vridning):     D = {D_vrid*1000:.0f} mm (d = {0.6*D_vrid*1000:.1f} mm)")
-    print(f"Krävd diameter (kombinerad last):     D = {D_komb*1000:.0f} mm (d = {0.6*D_komb*1000:.1f} mm)")
+    print(f"Krävd diameter (enbart böjning):      D = {D_boj*1000:.1f} mm (d = {0.6*D_boj*1000:.1f} mm)")
+    print(f"Krävd diameter (enbart vridning):     D = {D_vrid*1000:.1f} mm (d = {0.6*D_vrid*1000:.1f} mm)")
+    print(f"Krävd diameter (kombinerad last):     D = {D_komb*1000:.1f} mm (d = {0.6*D_komb*1000:.1f} mm)")
     
     return D_boj, D_vrid, D_komb
 
@@ -280,8 +279,7 @@ plt.grid()
 plt.legend(loc='best', fontsize='small')
 
 # Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna
-x_kal = np.array([b1, L - b1])
-seff_nom_kal   = sigma_eff(tmax, x_kal, D_slut) / 1e6
+seff_nom_kal    = sigma_eff(tmax, x_kal, D_slut) / 1e6
 seff_lokal_slut = sigma_eff_spk(tmax, x_kal, D_slut) / 1e6
 
 plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
@@ -311,4 +309,3 @@ plt.grid(True)
 plt.legend(loc='upper center', fontsize='small')
 
 plt.show()
-
