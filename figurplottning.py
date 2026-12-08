@@ -4,28 +4,25 @@ import numpy as np
 
 # Skapa mappen "tabeller" i samma katalog som detta skript
 bas_mapp = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
-tabell_mapp = bas_mapp / "tabelle_acceleration"
+tabell_mapp = bas_mapp / "tabeller"
 tabell_mapp.mkdir(parents=True, exist_ok=True)
 
 
-def rita_tabell(filnamn, rubrik, kolumner, rader, kolumnbredder, radhojd=0.42, font_size=9.5):
+def rita_tabell(filnamn, kolumner, rader, kolumnbredder, radhojd=0.42, font_size=9.5):
     """
-    Renderar en vetenskapligt formaterad tabell (booktabs-stil) som högupplöst PNG-bild
-    och sparar den i mappen "tabeller".
+    Renderar en vetenskapligt formaterad tabell (booktabs-stil) utan rubrik
+    som högupplöst PNG-bild och sparar den i mappen "tabeller".
     """
     n_rader = len(rader) + 1  # inkl. rubrikrad
     fig_bredd = sum(kolumnbredder)
-    fig_hojd = n_rader * radhojd + 0.55
+    fig_hojd = n_rader * radhojd + 0.10
 
     fig, ax = plt.subplots(figsize=(fig_bredd, fig_hojd), dpi=300)
     ax.axis('off')
     ax.set_xlim(0, fig_bredd)
     ax.set_ylim(0, fig_hojd)
 
-    # Tabellrubrik ovanför tabellen
-    y_top = fig_hojd - 0.35
-    ax.text(0.05, y_top + 0.12, rubrik, fontsize=font_size + 0.5,
-            fontweight='bold', va='bottom', ha='left', color='#111827')
+    y_top = fig_hojd - 0.05
 
     # Rita rubrikrad
     y_rad = y_top - radhojd
@@ -73,7 +70,7 @@ def rita_tabell(filnamn, rubrik, kolumner, rader, kolumnbredder, radhojd=0.42, f
     ax.plot([0, fig_bredd], [y_rad, y_rad], color='#0F172A', linewidth=1.6, zorder=3)
 
     ut_sokvag = tabell_mapp / filnamn
-    plt.savefig(ut_sokvag, dpi=300, bbox_inches='tight', pad_inches=0.08, facecolor='white')
+    plt.savefig(ut_sokvag, dpi=300, bbox_inches='tight', pad_inches=0.05, facecolor='white')
     plt.close(fig)
     print(f"Sparade {ut_sokvag} ({fig_bredd:.1f} x {fig_hojd:.1f} tum)")
 
@@ -81,12 +78,11 @@ def rita_tabell(filnamn, rubrik, kolumner, rader, kolumnbredder, radhojd=0.42, f
 # --- TABELL 1 ---
 rita_tabell(
     filnamn="Tabell_1_Fordon.png",
-    rubrik="Tabell 1. Modellparametrar för fordon och körförhållanden.",
     kolumner=["Parameter", "Beteckning", "Tillåtet intervall", "Valt basvärde", "SI-värde i modell"],
     kolumnbredder=[3.6, 1.3, 1.9, 1.9, 1.9],
     rader=[
         ["Maxfart vid körning rakt fram", "$v$", "70–120 km/h", "120 km/h", "33,33 m/s"],
-        ["Kurvradie vid kurvtagning", "$R$", "5–15 m", "5–15 m", "5–15 m"],
+        ["Kurvradie vid kurvtagning", "$R$", "5–15 m", "5 m", "5 m"],
         ["Hastighetsfaktor vid kurvtagning", "$\\gamma$", "Ska bestämmas", "Beräknas (< 1)", "–"],
         ["Maximal acceleration", "$a_1$", "6 m/s²", "6,0 m/s²", "6,0 m/s²"],
         ["Maximal retardation (inbromsning)", "$-a_2$", "15 m/s²", "15,0 m/s²", "15,0 m/s²"],
@@ -105,7 +101,6 @@ rita_tabell(
 # --- TABELL 2 ---
 rita_tabell(
     filnamn="Tabell_2_Bakaxel.png",
-    rubrik="Tabell 2. Geometriska parametrar och säkerhetsfaktorer för bakaxeln.",
     kolumner=["Parameter", "Beteckning", "Tillåtet intervall", "Valt basvärde", "SI-värde i modell"],
     kolumnbredder=[3.6, 1.3, 1.9, 1.9, 1.9],
     rader=[
@@ -127,7 +122,6 @@ rita_tabell(
 # --- TABELL 3 ---
 rita_tabell(
     filnamn="Tabell_3_Beteckningar.png",
-    rubrik="Tabell 3. Beteckningar för yttre krafter, snittstorheter och spänningar.",
     kolumner=["Storhet", "Beteckning", "Beskrivning och verkningsriktning", "Enhet"],
     kolumnbredder=[2.7, 2.1, 5.1, 1.2],
     rader=[
@@ -151,7 +145,6 @@ rita_tabell(
 # --- TABELL 4 ---
 rita_tabell(
     filnamn="Tabell_4_Materialdata.png",
-    rubrik="Tabell 4. Materialdata och reduktionsfaktorer för SS 141450-1 (S275).",
     kolumner=["Material- / utmattningsparameter", "Beteckning", "Tabellvärde", "SI-värde i modell", "Källa / kommentar"],
     kolumnbredder=[3.3, 1.6, 1.8, 1.8, 2.7],
     rader=[

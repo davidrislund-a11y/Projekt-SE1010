@@ -1,141 +1,370 @@
+from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
+import linjär_interp as interp
 
-#Konstanter
-m = 200
-g = 9.81
-hg = 0.3
-hL = 0.25
-df = 1
-db = 0.4
-rå = 1.225
-c = 0.4
-A = 0.6
-aa = 6
-ab = 15
+# Skapa mappen "figurer_inbromsning" i samma katalog som detta skript
+bas_mapp = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+fig_mapp = bas_mapp / "figurer_inbromsning"
+fig_mapp.mkdir(parents=True, exist_ok=True)
 
-v = 120/3.6
+# Konstanter (enheter i SI: m, kg, s, N, Pa)
+L = 1.100        # Bakaxelns totallängd [m]
+m = 200          # Massa [kg]
+g = 9.81         # Tyngdacceleration [m/s^2]
+h = 0.45         # Tyngdpunktens höjd [m]
+h1 = 0.25        # Avstånd mellan TP och luftmotståndets angreppspunkt [m]
+df = 1.0         # Avstånd framaxel till TP [m]
+db = 0.4         # Avstånd bakaxel till TP [m]
+rå = 1.225       # Densitet luft [kg/m^3]
+c = 0.4          # Luftmotståndskoefficient [-]
+A = 0.6          # Frontarea [m^2]
+a1 = 6.0         # Acceleration [m/s^2]
+a2 = 15.0        # Retardation [m/s^2]
+b1 = 0.150       # Hjullagerposition från axelände [m]
+bb = 0.5 * b1    # Bromsskivornas position från axelände [m] (< b1)
+dh = 0.4         # Hjuldiameter [m]
+rb = 0.3 * dh    # Bromsbackens angreppsradie [m] (< 0.35 * dh)
+sigmas = 250e6   # Sträckgräns i Pascal (250 MPa = 250e6 Pa)
+v = 120 / 3.6    # Utgångsfart vid inbromsning [m/s]
+ns = 2.5         # Säkerhetsfaktor mot plastisk deformation [-]
+tmax = v / a2    # Total bromstid till stillastående [s]
+rho1 = 0.002     # Kälradie mellan D och 0.6D [m]
 
-# tmaxa = v/aa
-tmaxb = v/ab
+# Yttre krafter vid inbromsning (0 <= t <= tmax)
+v_broms = lambda t: v - a2 * t
+FL      = lambda t: 0.5 * rå * c * A * v_broms(t)**2
+FR      = lambda t: m * a2 - FL(t)
+NF      = lambda t: (m * g * db - FL(t) * (h + h1) + m * a2 * h) / (df + db)
+NB      = lambda t: m * g - NF(t)
+F_back  = lambda t: FR(t) * dh / (4 * rb)  # Tangentiell kraft per bromsskiva vid x = bb och x = L - bb
 
-# FD = lambda t: m*aa + 1/2*rå*c*A*aa**2*t**2
-# NBa = lambda t: m*g - (m*g*db - 1/2*rå*c*aa**2*t**2*(hg+hL) - m*aa*hg)/(df+db)
-# NFa = lambda t: (m*g*db - 1/2*rå*c*aa**2*t**2*(hg+hL) - m*aa*hg)/(df+db)
+# Snittstorheter längs axeln x in [0, L]
+def Tz(t, x):
+    return np.where(x <= b1, -NB(t) / 2,
+                    np.where(x >= L - b1, NB(t) / 2, 0))
 
-FR = lambda t: m*ab - 1/2*rå*c*A*(v-ab*t/tmaxb)**2
-NBb = lambda t: m*g - (m*g*db - rå*c*(v-ab*t/tmaxb)**2*(hg+hL)*1/2 + m*ab*hg)/(df+db)
-NFb = lambda t: (m*g*db - rå*c*(v-ab*t/tmaxb)**2*(hg+hL)*1/2 + m*ab*hg)/(df+db) 
+def Ty(t, x):
+    return np.where(x <= bb, -FR(t) / 2,
+           np.where(x <= b1, -FR(t) / 2 + F_back(t),
+           np.where(x < L - b1, 0,
+           np.where(x < L - bb, FR(t) / 2 - F_back(t),
+                    FR(t) / 2))))
 
-# ta = np.linspace(0,np.abs(tmaxa),1000)
-tb = np.linspace(0,np.abs(tmaxb),1000)
+def Mz(t, x):
+    return np.where(x <= b1, -NB(t) * x / 2,
+                    np.where(x <= L - b1, -NB(t) * b1 / 2,
+                             -NB(t) * (L - x) / 2))
 
-#Böjning i två plan vid retardation
+def My(t, x):
+    return np.where(x <= bb, -FR(t) * x / 2,
+           np.where(x <= b1, -FR(t) * x / 2 + F_back(t) * (x - bb),
+           np.where(x <= L - b1, -FR(t) * b1 / 2 + F_back(t) * (b1 - bb),
+           np.where(x <= L - bb, -FR(t) * (L - x) / 2 + F_back(t) * (L - bb - x),
+                    -FR(t) * (L - x) / 2))))
 
-inre_hjulkraft = max(NBb(tb))/2
-inre_bromskraft = max(FR(tb))/2
-bl = 0.2 #lagrets position
-L = 1.2 #axelns längd
-bb = 0.5*bl #bromsens position
-dh = 0.3 #hjulets diameter
-rb = 0.3*dh #bromskivans diameter
+def Mtot(t, x):
+    return np.sqrt(Mz(t, x)**2 + My(t, x)**2)
 
-x_pos_böj = [0, bb, bl, L/2, L-bl, L-bb, L]
-x_pos_vrid = [0,bb,bb+0.00001,L/2, L-bb-0.00001,L-bb,L]
-vert_moment = [0, inre_hjulkraft*bb, inre_hjulkraft*bl, inre_hjulkraft*bl, inre_hjulkraft*bl, inre_hjulkraft*bb, 0]
-hori_moment = [0,
-            -inre_bromskraft*bb, 
-            inre_bromskraft*(dh/(4*rb)-(1/2)), 
-            inre_bromskraft*(dh/(4*rb)-(1/2)), 
-            inre_bromskraft*(dh/(4*rb)-(1/2)),
-            -inre_bromskraft*bb, 
-            0]
-komb_moment = []
-for i in range(len(vert_moment)):
-    komb_moment.append(np.sqrt(vert_moment[i]**2+hori_moment[i]**2))
+def Mv(t, x):
+    # Bromsmomentet ±(FR/2)*(dh/2) = ±FR*dh/4 tas upp i bromsskivorna vid x = bb och x = L - bb
+    return np.where(x <= bb, -FR(t) * dh / 4,
+                    np.where(x >= L - bb, FR(t) * dh / 4, 0.0))
 
-vridning = [FR(tmaxb)*dh/4, FR(tmaxb)*dh/4, 0, 0, 0, FR(tmaxb)*dh/4, FR(tmaxb)*dh/4]
+# Lokal diameter längs axeln (0.6D vid hjul/lager, D i mitten)
+def d_axel(x, D):
+    return np.where((x <= b1) | (x >= L - b1), 0.6 * D, D)
 
-#axeldiametrar beroende på lastfall
-sigma_s = 250*1e6 #sträckgräns [N/m^2]
-tau_s = 160 #skjuvgräns
-ns = 2.5 #säkerhetsfaktor mot plasticering
-D = [] #minimidiameter i böjning
-Dd = 0.6 #skillnad i dimension mellan tunna och tjocka axeln
+# Separata spänningsfunktioner
+def sigma_b(t, x, D):
+    """Nominell maximal böjnormalspänning [Pa] längs axeln."""
+    d_x = d_axel(x, D)
+    W_b = (np.pi * d_x**3) / 32
+    return Mtot(t, x) / W_b
 
-for i in range(len(x_pos_böj)):
-    if i not in [2,3,4]:
-        D.append(((1024*(vert_moment[i]**2+hori_moment[i]**2-(vert_moment[i]*hori_moment[i])
-                        )+48*FR(tmaxb)**2*dh**2)/(np.pi*(sigma_s/ns)**2))**(1/6)/Dd)
-    elif i == 3:
-        D.append(((1024*(vert_moment[i]**2+hori_moment[i]**2-(vert_moment[i]*hori_moment[i])
-                                ))/(np.pi*(sigma_s/ns)**2))**(1/6))
-    else:
-        D.append(((1024*(vert_moment[i]**2+hori_moment[i]**2-(vert_moment[i]*hori_moment[i])
-                                ))/(np.pi*(sigma_s/ns)**2))**(1/6)/Dd)
+def tau_v(t, x, D):
+    """Nominell maximal skjuvspänning pga. vridning [Pa] längs axeln."""
+    d_x = d_axel(x, D)
+    W_v = (np.pi * d_x**3) / 16
+    return np.abs(Mv(t, x)) / W_v
 
-# for i in range(len(komb_moment)):
-#     if i != 3:
-#         Db.append(((32*komb_moment[i]*ns*1000)/(np.pi*sigma_s))**(1/3)/Dd)
-#     elif i == 3:
-#         Db.append(((32*komb_moment[i]*ns*1000)/(np.pi*sigma_s))**(1/3))
+def sigma_eff(t, x, D):
+    """Nominell effektivspänning enligt von Mises [Pa] längs axeln."""
+    return np.sqrt(sigma_b(t, x, D)**2 + 3 * tau_v(t, x, D)**2)
 
-# Dv = []
-# for i in range(len(komb_moment)):
-#     Dv.append(((16*vridning[i]*ns)/np.pi*tau_s)**(1/3)/Dd)
+def sigma_eff_spk(t, x, D):
+    """Lokal effektivspänning [Pa] i hålkälen med Kt_böj och Kt_vrid."""
+    Ktb = interp.Kt_boj(rho1, D)
+    Ktv = interp.Kt_vrid(rho1, D)
+    return np.sqrt((Ktb * sigma_b(t, x, D))**2 + 3 * (Ktv * tau_v(t, x, D))**2)
 
-Akonc_böj = 0.920
-Bkonc_böj = -0.270
-kälradie = 0.001 #[m]
 
-sigma_max = 1e10 #Gissning
-sigma_till = sigma_s/ns
+# Utan spänningskoncentration (utvärderas över hela bromsförloppet t_vec och axeln x_vec)
+def D_axel(t_vec, x_vec):
+    sigma_tillaten = sigmas / ns  # Max tillåten spänning [Pa]
+    D_steg = 0.0002                # Steglängd: 0.2 mm (0.0002 m)
+    T_grid = np.asarray(t_vec)[:, None]
+    X_grid = np.asarray(x_vec)[None, :]
 
-D_konc = np.max(D) #Startgissning
-for iterationer in range(20):
-    d = 0.6 * D_konc
-    Kt = Akonc_böj * (kälradie/d)**(Bkonc_böj)
-    d_ny = (Kt * 32 * komb_moment[2] / (np.pi * sigma_till))**(1/3)
-    D_konc_ny = d_ny / 0.6
-    sigma_nom = 32*komb_moment[2]/(np.pi*d**3)
-    sigma_max = Kt*sigma_nom
-    if abs(D_konc_ny - D_konc) < 1e-6:
-        break
-    D_konc = D_konc_ny
+    # 1. Erforderlig diameter för enbart böjning
+    D_boj = 0.005
+    while np.max(sigma_b(T_grid, X_grid, D_boj)) > sigma_tillaten:
+        D_boj += D_steg
 
-# print(NBa(0), NBa(tmaxa), "NB acceleration")
-print(NBb(0), NBb(tmaxb), "NB inbromsning")
-# print(NFa(0), NFa(tmaxa), "NF acceleration")
-print(NFb(0), NFb(tmaxb), "NF inbromsning")
+    # 2. Erforderlig diameter för enbart vridning
+    D_vrid = 0.005
+    while np.max(np.sqrt(3) * tau_v(T_grid, X_grid, D_vrid)) > sigma_tillaten:
+        D_vrid += D_steg
 
-# print(np.max(Db), "mm Min diameter böjning")
-# print(np.max(Dv), "mm Min diameter vridning")
+    # 3. Erforderlig diameter för kombinerad böjning och vridning
+    D_komb = 0.005
+    while np.max(sigma_eff(T_grid, X_grid, D_komb)) > sigma_tillaten:
+        D_komb += D_steg
 
-print(f"Minimidiameter för bakaxeln säkrad mot plasticering: {np.max(D)*1e3} mm")
-print(f"Minimidiameter för bakaxeln vid spänningskoncentration: {D_konc*1e3} mm")
-# print(np.max(Db_konc), "mm Min diameter böjning inkl spänningskoncentration")
+    print("--- Utan spänningskoncentration (inbromsning) ---")
+    print(f"Krävd diameter (enbart böjning):      D = {D_boj*1000:.1f} mm (d = {0.6*D_boj*1000:.1f} mm)")
+    print(f"Krävd diameter (enbart vridning):     D = {D_vrid*1000:.1f} mm (d = {0.6*D_vrid*1000:.1f} mm)")
+    print(f"Krävd diameter (kombinerad last):     D = {D_komb*1000:.1f} mm (d = {0.6*D_komb*1000:.1f} mm)")
 
-# plt.figure(0)
-# plt.plot(ta, FD(ta), label = "Drevkraft")
-# plt.plot(ta, NBa(ta), label = "Normalkraft bak")
-# plt.plot(ta, NFa(ta), label = "Normalkraft fram")
-# plt.legend()
+    return D_boj, D_vrid, D_komb
 
-plt.figure(1)
-plt.plot(tb, FR(tb), label = "Bromskraft")
-plt.plot(tb, NBb(tb), label = "Normalkraft bak")
-plt.plot(tb, NFb(tb), label = "Normalkraft fram")
+
+# Med spänningskoncentration (vid dimensionsövergångarna x = b1 och x = L - b1)
+def D_axel_spk(t_vec):
+    sigma_tillaten = sigmas / ns   # Max tillåten spänning [Pa]
+    D_steg = 0.0002                # Steglängd: 0.2 mm (0.0002 m)
+    T_grid = np.asarray(t_vec)[:, None]
+    X_kal  = np.array([b1, L - b1])[None, :]  # Kritiska snitt: hålkälarna vid lagren (d = 0.6D)
+
+    # 1. Erforderlig diameter för enbart böjning (med Kt_boj)
+    D_boj_spk = 0.005
+    while np.max(interp.Kt_boj(rho1, D_boj_spk) * sigma_b(T_grid, X_kal, D_boj_spk)) > sigma_tillaten:
+        D_boj_spk += D_steg
+
+    # 2. Erforderlig diameter för enbart vridning (med Kt_vrid; Mv = 0 vid x = b1 då bb < b1)
+    D_vrid_spk = 0.005
+    while np.max(np.sqrt(3) * interp.Kt_vrid(rho1, D_vrid_spk) * tau_v(T_grid, X_kal, D_vrid_spk)) > sigma_tillaten:
+        D_vrid_spk += D_steg
+
+    # 3. Erforderlig diameter för kombinerad böjning och vridning (med Kt_boj och Kt_vrid)
+    D_komb_spk = 0.005
+    while np.max(sigma_eff_spk(T_grid, X_kal, D_komb_spk)) > sigma_tillaten:
+        D_komb_spk += D_steg
+
+    print("\n--- Med spänningskoncentration i hålkälen (inbromsning) ---")
+    print(f"Krävd diameter (enbart böjning):      D = {D_boj_spk*1000:.1f} mm (d = {0.6*D_boj_spk*1000:.1f} mm)")
+    print(f"Krävd diameter (enbart vridning):     D = {D_vrid_spk*1000:.1f} mm (d = {0.6*D_vrid_spk*1000:.1f} mm)")
+    print(f"Krävd diameter (kombinerad last):     D = {D_komb_spk*1000:.1f} mm (d = {0.6*D_komb_spk*1000:.1f} mm)")
+    print(f"Resulterande formfaktorer vid D_komb_spk: Kt_boj = {interp.Kt_boj(rho1, D_komb_spk):.3f}, Kt_vrid = {interp.Kt_vrid(rho1, D_komb_spk):.3f}")
+
+    return D_boj_spk, D_vrid_spk, D_komb_spk
+
+
+# Utmattningsdimensionering och Haigh-diagram
+def D_axel_utmattning(t_vec, x_vec, D_start):
+    """
+    Kontrollerar utmattning vid roterande böjning (sigma_m = 0) i både:
+      1) Snittet med störst nominell böjspänning (vid bromsskivan x = bb, utan hålkäl: Kf = 1)
+      2) Hålkälen vid hjullagret (x = b1, med utmattningsanvisningsfaktor Kf)
+    """
+    sigma_u  = 140e6   # Utmattningsgräns rent växlande [Pa]
+    sigma_up = 130e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
+    Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
+    nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
+    D_steg   = 0.0002  # Steglängd: 0.2 mm
+    q        = 0.74    # Känselindex [-]
+    K_d      = 1.136   # Dimensionsfaktor [-]
+    K_r      = 1.25    # Ytjämnhetsfaktor [-]
+    T_grid   = np.asarray(t_vec)[:, None]
+    X_grid   = np.asarray(x_vec)[None, :]
+
+    # Reduktion vid bromsskivan (x = bb, utan hålkäl -> Kf = 1)
+    red_bb         = 1.0 / (K_d * K_r)
+    sigma_u_red_bb = sigma_u * red_bb
+    sigma_a_max_bb = sigma_u_red_bb / nu
+
+    D_u = D_start
+    while True:
+        Ktb = interp.Kt_boj(rho1, D_u)
+        Kf  = 1.0 + q * (Ktb - 1.0)
+        red_kal = 1.0 / (Kf * K_d * K_r)
+
+        sigma_u_red_kal = sigma_u * red_kal
+        sigma_a_max_kal = sigma_u_red_kal / nu
+
+        sigma_a_nom_bb  = np.max(sigma_b(T_grid, X_grid, D_u))  # Största nominella böjspänning (vid x = bb)
+        sigma_a_nom_kal = np.max(sigma_b(T_grid, b1, D_u))      # Nominell böjspänning i hålkälen (vid x = b1)
+
+        if (sigma_a_nom_bb <= sigma_a_max_bb) and (sigma_a_nom_kal <= sigma_a_max_kal):
+            break
+        D_u += D_steg
+
+    print("\n--- Utmattningsdimensionering (Haigh, inbromsning) ---")
+    print(f"Formfaktor & anvisning (x = b1): Kt_boj = {Ktb:.3f}, Kf = {Kf:.3f}")
+    print(f"Bromsskiva (x = bb, Kf = 1):     sigma_a = {sigma_a_nom_bb/1e6:.1f} MPa <= {sigma_a_max_bb/1e6:.1f} MPa (sigma_u,red = {sigma_u_red_bb/1e6:.1f} MPa)")
+    print(f"Hålkäl (x = b1, med Kf):         sigma_a = {sigma_a_nom_kal/1e6:.1f} MPa <= {sigma_a_max_kal/1e6:.1f} MPa (sigma_u,red = {sigma_u_red_kal/1e6:.1f} MPa)")
+    print(f"Krävd axeldiameter (utmattn.):    D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
+
+    # --- Koordinater för Haigh-diagram [MPa] ---
+    sm_slat = np.array([0, 130, Rm / 1e6])
+    sa_slat = np.array([sigma_u / 1e6, sigma_up / 1e6, 0])
+
+    # Utan hålkäl (bromsskiva x = bb, Kf = 1)
+    sm_red_bb  = np.array([0, 130, Rm / 1e6])
+    sa_red_bb  = np.array([sigma_u_red_bb / 1e6, (sigma_up * red_bb) / 1e6, 0])
+    sm_till_bb = sm_red_bb / nu
+    sa_till_bb = sa_red_bb / nu
+
+    # Med hålkäl (hjullager x = b1, med Kf)
+    sm_red_kal  = np.array([0, 130, Rm / 1e6])
+    sa_red_kal  = np.array([sigma_u_red_kal / 1e6, (sigma_up * red_kal) / 1e6, 0])
+    sm_till_kal = sm_red_kal / nu
+    sa_till_kal = sa_red_kal / nu
+
+    plt.figure('Haigh-diagram (Inbromsning)')
+    plt.plot(sm_slat, sa_slat, '--', color='gray', label='Utmattningsgräns (slät provstav)')
+    plt.plot(sm_red_bb, sa_red_bb, 'b--', linewidth=1.4, label='Reducerad gräns bromsskiva ($x = b_b$, $K_f = 1$)')
+    plt.plot(sm_till_bb, sa_till_bb, 'b-', linewidth=2.0, label=f'Tillåten gräns bromsskiva ($n_u = {nu}$)')
+    plt.plot(sm_red_kal, sa_red_kal, 'g--', linewidth=1.4, label=f'Reducerad gräns hålkäl ($x = b_1$, $K_f = {Kf:.2f}$)')
+    plt.plot(sm_till_kal, sa_till_kal, 'g-', linewidth=2.0, label=f'Tillåten gräns hålkäl ($n_u = {nu}$)')
+
+    plt.plot(0, sigma_a_nom_bb / 1e6, 'bo', markersize=8, zorder=5,
+             label=f'Arbetspunkt bromsskiva $x = b_b$ (0; {sigma_a_nom_bb/1e6:.1f} MPa)')
+    plt.plot(0, sigma_a_nom_kal / 1e6, 'gs', markersize=8, zorder=5,
+             label=f'Arbetspunkt hålkäl $x = b_1$ (0; {sigma_a_nom_kal/1e6:.1f} MPa)')
+
+    plt.xlim(-15, 450)
+    plt.ylim(0, 160)
+    plt.xlabel('Medelspänning $\\sigma_m$ [MPa]')
+    plt.ylabel('Spänningsamplitud $\\sigma_a$ [MPa]')
+    plt.title(f'Haigh-diagram – inbromsning (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
+    plt.grid(True)
+    plt.legend(loc='upper right', fontsize='x-small')
+    plt.savefig(fig_mapp / "haigh_diagram.png", dpi=300, bbox_inches="tight")
+
+    return D_u, sigma_a_max_bb, sigma_a_max_kal
+
+
+# Kör beräkning och plotta
+t = np.linspace(0, tmax, 1000)
+x = np.linspace(0, L, 1000)
+
+D_boj, D_vrid, D_komb = D_axel(t, x)
+D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(t)
+D_u, sigma_a_till_bb_u, sigma_a_till_kal_u = D_axel_utmattning(t, x, D_komb_spk)
+
+# Slutgiltig dimensionerande diameter måste klara både plasticering och utmattning i alla snitt
+D_slut = max(D_komb, D_komb_spk, D_u)
+Ktb_u_slut = interp.Kt_boj(rho1, D_slut)
+Kf_u_slut = 1.0 + 0.74 * (Ktb_u_slut - 1.0)
+sigma_a_till_bb_slut  = (140e6 / (1.136 * 1.25)) / 2.0
+sigma_a_till_kal_slut = (140e6 / (Kf_u_slut * 1.136 * 1.25)) / 2.0
+
+print(f"\nDimensionerande slutdiameter (inbromsning): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm)")
+
+# 1. Yttre krafter och hastighet under bromsförloppet
+plt.figure('Krafter (Inbromsning)')
+plt.plot(t, v_broms(t), label='Hastighet $v(t)$ [m/s]')
+plt.plot(t, FR(t), label='Bromskraft bak $F_R$ [N]')
+plt.plot(t, NB(t), label='Normalkraft bak $N_B$ [N]')
+plt.plot(t, NF(t), label='Normalkraft fram $N_F$ [N]')
+plt.xlabel('Tid t [s]')
+plt.grid()
 plt.legend()
+plt.savefig(fig_mapp / "krafter.png", dpi=300, bbox_inches="tight")
 
-plt.figure(2)
-plt.plot(x_pos_böj, vert_moment, label = "Vertikalt böjmoment")
-plt.plot(x_pos_böj, hori_moment, label = "Horizontellt böjmoment")
-plt.plot(x_pos_böj, komb_moment, label = "Kombinerat böjmoment")
-plt.plot(x_pos_vrid, vridning, label = "Vridmoment")
-plt.xlabel("Position på axeln [m]")
-plt.ylabel("Moment [Nm]")
+# 2. Tvärkrafter vid t = tmax (då bromskraften FR är som störst)
+plt.figure('Tvärkrafter (Inbromsning)')
+plt.plot(x, Tz(tmax, x), label='Tvärkraft z-led $T_z$ [N]')
+plt.plot(x, Ty(tmax, x), label='Tvärkraft y-led $T_y$ [N]')
+plt.xlabel('Position x [m]')
+plt.ylabel('Tvärkraft [N]')
+plt.grid()
+plt.legend()
+plt.savefig(fig_mapp / "tvarkrafter.png", dpi=300, bbox_inches="tight")
+
+# 3. Böj- och vridmoment vid t = tmax
+plt.figure('Moment (Inbromsning)')
+plt.plot(x, Mz(tmax, x), label='Böjmoment z-led $M_z$ [Nm]')
+plt.plot(x, My(tmax, x), label='Böjmoment y-led $M_y$ [Nm]')
+plt.plot(x, Mtot(tmax, x), label='Resulterande böjmoment $M_{\\mathrm{tot}}$ [Nm]')
+plt.plot(x, Mv(tmax, x), label='Vridmoment $M_v$ [Nm]')
+plt.xlabel('Position x [m]')
+plt.ylabel('Moment [Nm]')
+plt.grid()
+plt.legend()
+plt.savefig(fig_mapp / "moment.png", dpi=300, bbox_inches="tight")
+
+# 4. Nominella spänningar vid D_komb
+plt.figure('Nominella spänningar (vid D_komb)')
+plt.plot(x, sigma_b(tmax, x, D_komb) / 1e6, label='Böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(tmax, x, D_komb) / 1e6, label='Vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(tmax, x, D_komb) / 1e6, label='Effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]', linewidth=2)
+plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', label='Tillåten spänning $\\sigma_{\\mathrm{till}}$ [MPa]')
+plt.xlabel('Position x [m]')
+plt.ylabel('Spänning [MPa]')
+plt.title(f'Nominella spänningar längs axeln – inbromsning (D = {D_komb*1000:.1f} mm, d = {0.6*D_komb*1000:.1f} mm)')
+plt.grid()
+plt.legend()
+plt.savefig(fig_mapp / "nominella_spanningar.png", dpi=300, bbox_inches="tight")
+
+# 5. Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna
+x_kal = np.array([b1, L - b1])
+Ktb_spk = interp.Kt_boj(rho1, D_komb_spk)
+Ktv_spk = interp.Kt_vrid(rho1, D_komb_spk)
+
+sb_lokal   = (Ktb_spk * sigma_b(tmax, x_kal, D_komb_spk)) / 1e6
+tv_lokal   = (Ktv_spk * tau_v(tmax, x_kal, D_komb_spk)) / 1e6
+seff_lokal = sigma_eff_spk(tmax, x_kal, D_komb_spk) / 1e6
+
+plt.figure('Spänningar med spänningskoncentration (vid D_komb_spk)')
+plt.plot(x, sigma_b(tmax, x, D_komb_spk) / 1e6, color='C0', label='Nominell böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(tmax, x, D_komb_spk) / 1e6, color='C1', label='Nominell vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(tmax, x, D_komb_spk) / 1e6, color='C2', linewidth=2, label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
+
+plt.vlines(x_kal, sigma_eff(tmax, x_kal, D_komb_spk) / 1e6, seff_lokal, color='C2', linestyle=':', linewidth=1.5)
+plt.plot(x_kal, sb_lokal, 'o', color='C0', markersize=7, label=f'Lokal böjspänning $K_{{t,\\mathrm{{böj}}}}\\sigma_b$ ({sb_lokal[0]:.1f} MPa)')
+plt.plot(x_kal, tv_lokal, 's', color='C1', markersize=7, label=f'Lokal vridspänning $K_{{t,\\mathrm{{vrid}}}}\\tau_v$ ({tv_lokal[0]:.1f} MPa)')
+plt.plot(x_kal, seff_lokal, '^', color='C2', markersize=9, label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal[0]:.1f} MPa)')
+
+plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', label='Tillåten spänning $\\sigma_{\\mathrm{till}}$ [MPa]')
+plt.xlabel('Position x [m]')
+plt.ylabel('Spänning [MPa]')
+plt.title(f'Spänningar inkl. spänningskoncentration – inbromsning (D = {D_komb_spk*1000:.1f} mm, d = {0.6*D_komb_spk*1000:.1f} mm)')
+plt.grid()
+plt.legend(loc='best', fontsize='small')
+plt.savefig(fig_mapp / "spanningar_med_spk.png", dpi=300, bbox_inches="tight")
+
+# 6. Slutgiltig kontrollplot vid D_slut med samtliga maxgränser
+seff_nom_kal    = sigma_eff(tmax, x_kal, D_slut) / 1e6
+seff_lokal_slut = sigma_eff_spk(tmax, x_kal, D_slut) / 1e6
+
+plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
+plt.plot(x, sigma_b(tmax, x, D_slut) / 1e6, color='C0',
+         label='Nominell böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(tmax, x, D_slut) / 1e6, color='C1',
+         label='Nominell vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(tmax, x, D_slut) / 1e6, color='C2', linewidth=2,
+         label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
+
+plt.vlines(x_kal, seff_nom_kal, seff_lokal_slut, color='C2', linestyle=':', linewidth=1.5)
+plt.plot(x_kal, seff_lokal_slut, '^', color='C2', markersize=9, zorder=5,
+         label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal_slut[0]:.1f} MPa)')
+
+plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns plasticering $\\sigma_{{\\mathrm{{till}}}} = \\sigma_s/n_s$ ({(sigmas/ns)/1e6:.1f} MPa)')
+plt.axhline(sigma_a_till_bb_slut / 1e6, color='b', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning bromsskiva $K_f=1$ ({sigma_a_till_bb_slut/1e6:.1f} MPa)')
+plt.axhline(sigma_a_till_kal_slut / 1e6, color='m', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning hålkäl $x=b_1$ ({sigma_a_till_kal_slut/1e6:.1f} MPa)')
+
+plt.ylim(0, ((sigmas / ns) / 1e6) * 1.15)
+plt.xlabel('Position x [m]')
+plt.ylabel('Spänning [MPa]')
+plt.title(f'Slutgiltiga spänningar och maxgränser – inbromsning (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
 plt.grid(True)
-plt.legend()
+plt.legend(loc='upper center', fontsize='x-small')
+plt.savefig(fig_mapp / "slutgiltig_spanningskontroll.png", dpi=300, bbox_inches="tight")
 
+print(f"\nAlla figurer har sparats i: {fig_mapp}")
 plt.show()
-

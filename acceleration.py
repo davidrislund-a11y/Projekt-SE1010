@@ -3,13 +3,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import linjär_interp as interp
 
-# Skapa mappen "figurer" i samma katalog som detta skript
+# Skapa mappen "figurer_acceleration" i samma katalog som detta skript
 bas_mapp = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 fig_mapp = bas_mapp / "figurer_acceleration"
 fig_mapp.mkdir(parents=True, exist_ok=True)
 
 # Konstanter (enheter i SI: m, kg, s, N, Pa)
-L = 1.100
+L = 1.100        # Bakaxelns totallängd [m]
 m = 200          # Massa [kg]
 g = 9.81         # Tyngdacceleration [m/s^2]
 h = 0.45         # Tyngdpunktens höjd [m]
@@ -27,11 +27,11 @@ sigmas = 250e6   # Sträckgräns i Pascal (250 MPa = 250e6 Pa)
 v = 120 / 3.6    # Maxfart [m/s]
 ns = 2.5         # Säkerhetsfaktor mot plastisk deformation [-]
 tmax = v / a1    # Tid till maxfart [s]
-rho1 = 0.002     # Fasning mellan D och 0.6D
+rho1 = 0.002     # Kälradie mellan D och 0.6D [m]
 
-# Yttre krafter
+# Yttre krafter vid acceleration (0 <= t <= tmax)
 FD = lambda t: (rå * c * A * (a1**2) * t**2) / 2 + a1 * m
-NB = lambda t: m * g - (m * g * db - 0.5 * rå * c * a1**2 * t**2 * (h + h1) - m * a1 * h) / (df + db)
+NB = lambda t: m * g - (m * g * db - 0.5 * rå * c * A * a1**2 * t**2 * (h + h1) - m * a1 * h) / (df + db)
 
 # Snittstorheter
 def Tz(t, x):
@@ -77,12 +77,11 @@ def tau_v(t, x, D):
     return np.abs(Mv(t, x)) / W_v
 
 def sigma_eff(t, x, D):
-    """Nominell effektivspänning enligt von Mises [Pa] längs axeln.
-    Se 3.30 i boken: Detta fås då man anser den normerade spänningsvektorn ange en ny
-    huvudriktning där sigma_x' = sigma_eff, sigma_y'= 0 och sigma_z'= 0 """
+    """Nominell effektivspänning enligt von Mises [Pa] längs axeln."""
     return np.sqrt(sigma_b(t, x, D)**2 + 3 * tau_v(t, x, D)**2)
 
 def sigma_eff_spk(t, x, D):
+    """Lokal effektivspänning [Pa] i hålkälen med Kt_böj och Kt_vrid."""
     Ktb = interp.Kt_boj(rho1, D)
     Ktv = interp.Kt_vrid(rho1, D)
     return np.sqrt((Ktb * sigma_b(t, x, D))**2 + 3 * (Ktv * tau_v(t, x, D))**2)
@@ -91,7 +90,7 @@ def sigma_eff_spk(t, x, D):
 # Utan spänningskoncentration
 def D_axel(t_eval, x_vec):
     sigma_tillaten = sigmas / ns  # Max tillåten spänning [Pa]
-    D_steg = 0.0005                # Steglängd: 0.5 mm (0.0005 m)
+    D_steg = 0.0002                # Steglängd: 0.2 mm (0.0002 m)
 
     # 1. Erforderlig diameter för enbart böjning
     D_boj = 0.005
@@ -108,6 +107,7 @@ def D_axel(t_eval, x_vec):
     while np.max(sigma_eff(t_eval, x_vec, D_komb)) > sigma_tillaten:
         D_komb += D_steg
 
+    print("--- Utan spänningskoncentration (acceleration vid t = 0) ---")
     print(f"Krävd diameter (enbart böjning):      D = {D_boj*1000:.1f} mm (d = {0.6*D_boj*1000:.1f} mm)")
     print(f"Krävd diameter (enbart vridning):     D = {D_vrid*1000:.1f} mm (d = {0.6*D_vrid*1000:.1f} mm)")
     print(f"Krävd diameter (kombinerad last):     D = {D_komb*1000:.1f} mm (d = {0.6*D_komb*1000:.1f} mm)")
@@ -118,7 +118,7 @@ def D_axel(t_eval, x_vec):
 # Med spänningskoncentration (vid dimensionsövergångarna x = b1 och x = L - b1)
 def D_axel_spk(t_eval):
     sigma_tillaten = sigmas / ns   # Max tillåten spänning [Pa]
-    D_steg = 0.0005                # Steglängd: 0.5 mm (0.0005 m)
+    D_steg = 0.0002                # Steglängd: 0.2 mm (0.0002 m)
     x_kal = np.array([b1, L - b1]) # Kritiska snitt: hålkälarna vid lagren (d = 0.6D)
 
     # 1. Erforderlig diameter för enbart böjning (med Kt_boj)
@@ -136,7 +136,7 @@ def D_axel_spk(t_eval):
     while np.max(sigma_eff_spk(t_eval, x_kal, D_komb_spk)) > sigma_tillaten:
         D_komb_spk += D_steg
 
-    print("\n--- Med spänningskoncentration i hålkälen ---")
+    print("\n--- Med spänningskoncentration i hålkälen (acceleration vid t = 0) ---")
     print(f"Krävd diameter (enbart böjning):      D = {D_boj_spk*1000:.1f} mm (d = {0.6*D_boj_spk*1000:.1f} mm)")
     print(f"Krävd diameter (enbart vridning):     D = {D_vrid_spk*1000:.1f} mm (d = {0.6*D_vrid_spk*1000:.1f} mm)")
     print(f"Krävd diameter (kombinerad last):     D = {D_komb_spk*1000:.1f} mm (d = {0.6*D_komb_spk*1000:.1f} mm)")
@@ -145,7 +145,7 @@ def D_axel_spk(t_eval):
     return D_boj_spk, D_vrid_spk, D_komb_spk
 
 
-### Utmattningsdimensionering och Haigh-diagram (Punkt V)
+# Utmattningsdimensionering och Haigh-diagram (Punkt V)
 def D_axel_utmattning(t_eval, D_start):
     """
     Kontrollerar utmattning vid roterande böjning (sigma_m = 0) i hålkälen x = b1,
@@ -155,12 +155,12 @@ def D_axel_utmattning(t_eval, D_start):
     sigma_up = 130e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
     Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
     nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
-    D_steg   = 0.0005  # Steglängd: 0.5 mm
+    D_steg   = 0.0002  # Steglängd: 0.2 mm
     q        = 0.74    # Känselindex [-]
     K_d      = 1.136   # Dimensionsfaktor [-]
     K_r      = 1.25    # Ytjämnhetsfaktor [-]
 
-    D_u = D_start  # Startgissning: krävd diameter med spänningskoncentration (D_komb_spk)
+    D_u = D_start
     while True:
         Ktb = interp.Kt_boj(rho1, D_u)
         Kf  = 1.0 + q * (Ktb - 1.0)
@@ -174,7 +174,7 @@ def D_axel_utmattning(t_eval, D_start):
             break
         D_u += D_steg
 
-    print("\n--- Utmattningsdimensionering (Haigh) ---")
+    print("\n--- Utmattningsdimensionering (Haigh, acceleration vid t = 0) ---")
     print(f"Formfaktor & anvisning:       Kt_boj = {Ktb:.3f}, Kf = {Kf:.3f}")
     print(f"Reducerad utmattningsgräns:   sigma_u,red  = {sigma_u_red/1e6:.1f} MPa")
     print(f"Tillåten spänningsamplitud:   sigma_a,till = {sigma_a_max/1e6:.1f} MPa")
@@ -182,25 +182,21 @@ def D_axel_utmattning(t_eval, D_start):
     print(f"Krävd axeldiameter (utmattn.): D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
 
     # --- Koordinater för Haigh-diagram [MPa] ---
-    # 1. Slät provstav (referenskurva)
     sm_slat = np.array([0, 130, Rm / 1e6])
     sa_slat = np.array([sigma_u / 1e6, sigma_up / 1e6, 0])
 
-    # 2. Reducerad utmattningskurva för verklig axel
     sigma_up_red = sigma_up * red
     sm_red = np.array([0, 130, Rm / 1e6])
     sa_red = np.array([sigma_u_red / 1e6, sigma_up_red / 1e6, 0])
 
-    # 3. Tillåten utmattningskurva (dividerat med nu = 2.0)
     sm_till = sm_red / nu
     sa_till = sa_red / nu
 
-    plt.figure('Haigh-diagram')
+    plt.figure('Haigh-diagram (Acceleration t = 0)')
     plt.plot(sm_slat, sa_slat, '--', color='gray', label='Utmattningsgräns (slät provstav)')
     plt.plot(sm_red, sa_red, 'b-', linewidth=1.8, label='Reducerad utmattningsgräns (verklig axel)')
     plt.plot(sm_till, sa_till, 'g-', linewidth=2.2, label=f'Tillåten utmattningsgräns ($n_u = {nu}$)')
 
-    # Markera arbetspunkten (0, sigma_a_nom)
     plt.plot(0, sigma_a_nom / 1e6, 'ko', markersize=8, zorder=5,
              label=f'Arbetspunkt (0; {sigma_a_nom/1e6:.1f} MPa)')
 
@@ -208,7 +204,7 @@ def D_axel_utmattning(t_eval, D_start):
     plt.ylim(0, 160)
     plt.xlabel('Medelspänning $\\sigma_m$ [MPa]')
     plt.ylabel('Spänningsamplitud $\\sigma_a$ [MPa]')
-    plt.title(f'Haigh-diagram (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
+    plt.title(f'Haigh-diagram – acceleration t = 0 (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
     plt.grid(True)
     plt.legend(loc='upper right', fontsize='small')
     plt.savefig(fig_mapp / "haigh_diagram.png", dpi=300, bbox_inches="tight")
@@ -216,69 +212,77 @@ def D_axel_utmattning(t_eval, D_start):
     return D_u, sigma_a_max
 
 
-# Kör beräkning och plotta
+# Kör beräkning och plotta (utvärdering vid t_eval = 0.0 s)
+t_eval = 0.0
 t = np.linspace(0, tmax, 1000)
 x = np.linspace(0, L, 1000)
 
-D_boj, D_vrid, D_komb = D_axel(tmax, x)
-D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(tmax)
-D_slut, sigma_a_till_u = D_axel_utmattning(tmax, D_komb_spk)
+D_boj, D_vrid, D_komb = D_axel(t_eval, x)
+D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(t_eval)
+D_slut, sigma_a_till_u = D_axel_utmattning(t_eval, D_komb_spk)
 
-plt.figure('Krafter')
-plt.plot(t, a1 * t, label='Hastighet [m/s]')
-plt.plot(t, FD(t), label='Drevkraft [N]')
-plt.plot(t, NB(t), label='Normalkraft [N]')
+print(f"\nDimensionerande slutdiameter (acceleration vid t = 0): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm)")
+
+# 1. Yttre krafter under hela accelerationsförloppet
+plt.figure('Krafter (Acceleration)')
+plt.plot(t, a1 * t, label='Hastighet $v(t)$ [m/s]')
+plt.plot(t, FD(t), label='Drivkraft $F_D$ [N]')
+plt.plot(t, NB(t), label='Normalkraft bak $N_B$ [N]')
+plt.xlabel('Tid t [s]')
 plt.grid()
 plt.legend()
 plt.savefig(fig_mapp / "krafter.png", dpi=300, bbox_inches="tight")
 
-plt.figure('Tvärkrafter')
-plt.plot(x, Tz(tmax, x), label='Tvärkraft z-led [N]')
-plt.plot(x, Ty(tmax, x), label='Tvärkraft y-led [N]')
+# 2. Tvärkrafter vid t = 0
+plt.figure('Tvärkrafter (Acceleration t = 0)')
+plt.plot(x, Tz(t_eval, x), label='Tvärkraft z-led $T_z$ [N]')
+plt.plot(x, Ty(t_eval, x), label='Tvärkraft y-led $T_y$ [N]')
 plt.xlabel('Position x [m]')
 plt.ylabel('Tvärkraft [N]')
 plt.grid()
 plt.legend()
 plt.savefig(fig_mapp / "tvarkrafter.png", dpi=300, bbox_inches="tight")
 
-plt.figure('Moment')
-plt.plot(x, Mz(tmax, x), label='Böjmoment z-led [Nm]')
-plt.plot(x, My(tmax, x), label='Böjmoment y-led [Nm]')
-plt.plot(x, Mtot(tmax, x), label='Böjmoment max-led [Nm]')
-plt.plot(x, Mv(tmax, x), label='Vridmoment i x-led [Nm]')
+# 3. Böj- och vridmoment vid t = 0
+plt.figure('Moment (Acceleration t = 0)')
+plt.plot(x, Mz(t_eval, x), label='Böjmoment z-led $M_z$ [Nm]')
+plt.plot(x, My(t_eval, x), label='Böjmoment y-led $M_y$ [Nm]')
+plt.plot(x, Mtot(t_eval, x), label='Resulterande böjmoment $M_{\\mathrm{tot}}$ [Nm]')
+plt.plot(x, Mv(t_eval, x), label='Vridmoment $M_v$ [Nm]')
 plt.xlabel('Position x [m]')
-plt.ylabel('Böjmoment [Nm]')
+plt.ylabel('Moment [Nm]')
 plt.grid()
 plt.legend()
 plt.savefig(fig_mapp / "moment.png", dpi=300, bbox_inches="tight")
 
+# 4. Nominella spänningar vid D_komb (t = 0)
 plt.figure('Nominella spänningar (vid D_komb)')
-plt.plot(x, sigma_b(tmax, x, D_komb) / 1e6, label='Böjspänning $\\sigma_b$ [MPa]')
-plt.plot(x, tau_v(tmax, x, D_komb) / 1e6, label='Vridspänning $\\tau_v$ [MPa]')
-plt.plot(x, sigma_eff(tmax, x, D_komb) / 1e6, label='Effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]', linewidth=2)
+plt.plot(x, sigma_b(t_eval, x, D_komb) / 1e6, label='Böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(t_eval, x, D_komb) / 1e6, label='Vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(t_eval, x, D_komb) / 1e6, label='Effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]', linewidth=2)
 plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', label='Tillåten spänning $\\sigma_{\\mathrm{till}}$ [MPa]')
 plt.xlabel('Position x [m]')
 plt.ylabel('Spänning [MPa]')
-plt.title(f'Nominella spänningar längs axeln (D = {D_komb*1000:.1f} mm, d = {0.6*D_komb*1000:.1f} mm)')
+plt.title(f'Nominella spänningar – acceleration t = 0 (D = {D_komb*1000:.1f} mm, d = {0.6*D_komb*1000:.1f} mm)')
 plt.grid()
 plt.legend()
 plt.savefig(fig_mapp / "nominella_spanningar.png", dpi=300, bbox_inches="tight")
 
-# Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna
+# 5. Spänningar vid D_komb_spk inkl. lokala toppar i hålkälarna (t = 0)
 x_kal = np.array([b1, L - b1])
-Ktb_slut = interp.Kt_boj(rho1, D_komb_spk)
-Ktv_slut = interp.Kt_vrid(rho1, D_komb_spk)
+Ktb_spk = interp.Kt_boj(rho1, D_komb_spk)
+Ktv_spk = interp.Kt_vrid(rho1, D_komb_spk)
 
-sb_lokal   = (Ktb_slut * sigma_b(tmax, x_kal, D_komb_spk)) / 1e6
-tv_lokal   = (Ktv_slut * tau_v(tmax, x_kal, D_komb_spk)) / 1e6
-seff_lokal = sigma_eff_spk(tmax, x_kal, D_komb_spk) / 1e6
+sb_lokal   = (Ktb_spk * sigma_b(t_eval, x_kal, D_komb_spk)) / 1e6
+tv_lokal   = (Ktv_spk * tau_v(t_eval, x_kal, D_komb_spk)) / 1e6
+seff_lokal = sigma_eff_spk(t_eval, x_kal, D_komb_spk) / 1e6
 
 plt.figure('Spänningar med spänningskoncentration (vid D_komb_spk)')
-plt.plot(x, sigma_b(tmax, x, D_komb_spk) / 1e6, color='C0', label='Nominell böjspänning $\\sigma_b$ [MPa]')
-plt.plot(x, tau_v(tmax, x, D_komb_spk) / 1e6, color='C1', label='Nominell vridspänning $\\tau_v$ [MPa]')
-plt.plot(x, sigma_eff(tmax, x, D_komb_spk) / 1e6, color='C2', linewidth=2, label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
+plt.plot(x, sigma_b(t_eval, x, D_komb_spk) / 1e6, color='C0', label='Nominell böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(t_eval, x, D_komb_spk) / 1e6, color='C1', label='Nominell vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(t_eval, x, D_komb_spk) / 1e6, color='C2', linewidth=2, label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
 
-plt.vlines(x_kal, sigma_eff(tmax, x_kal, D_komb_spk) / 1e6, seff_lokal, color='C2', linestyle=':', linewidth=1.5)
+plt.vlines(x_kal, sigma_eff(t_eval, x_kal, D_komb_spk) / 1e6, seff_lokal, color='C2', linestyle=':', linewidth=1.5)
 plt.plot(x_kal, sb_lokal, 'o', color='C0', markersize=7, label=f'Lokal böjspänning $K_{{t,\\mathrm{{böj}}}}\\sigma_b$ ({sb_lokal[0]:.1f} MPa)')
 plt.plot(x_kal, tv_lokal, 's', color='C1', markersize=7, label=f'Lokal vridspänning $K_{{t,\\mathrm{{vrid}}}}\\tau_v$ ({tv_lokal[0]:.1f} MPa)')
 plt.plot(x_kal, seff_lokal, '^', color='C2', markersize=9, label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal[0]:.1f} MPa)')
@@ -286,29 +290,27 @@ plt.plot(x_kal, seff_lokal, '^', color='C2', markersize=9, label=f'Lokal effekti
 plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', label='Tillåten spänning $\\sigma_{\\mathrm{till}}$ [MPa]')
 plt.xlabel('Position x [m]')
 plt.ylabel('Spänning [MPa]')
-plt.title(f'Spänningar inkl. spänningskoncentration i hålkälen (D = {D_komb_spk*1000:.1f} mm, d = {0.6*D_komb_spk*1000:.1f} mm)')
+plt.title(f'Spänningar inkl. spänningskoncentration – acceleration t = 0 (D = {D_komb_spk*1000:.1f} mm, d = {0.6*D_komb_spk*1000:.1f} mm)')
 plt.grid()
 plt.legend(loc='best', fontsize='small')
 plt.savefig(fig_mapp / "spanningar_med_spk.png", dpi=300, bbox_inches="tight")
 
-# Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna
-seff_nom_kal    = sigma_eff(tmax, x_kal, D_slut) / 1e6
-seff_lokal_slut = sigma_eff_spk(tmax, x_kal, D_slut) / 1e6
+# 6. Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna (t = 0)
+seff_nom_kal    = sigma_eff(t_eval, x_kal, D_slut) / 1e6
+seff_lokal_slut = sigma_eff_spk(t_eval, x_kal, D_slut) / 1e6
 
 plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
-plt.plot(x, sigma_b(tmax, x, D_slut) / 1e6, color='C0',
+plt.plot(x, sigma_b(t_eval, x, D_slut) / 1e6, color='C0',
          label='Nominell böjspänning $\\sigma_b$ [MPa]')
-plt.plot(x, tau_v(tmax, x, D_slut) / 1e6, color='C1',
+plt.plot(x, tau_v(t_eval, x, D_slut) / 1e6, color='C1',
          label='Nominell vridspänning $\\tau_v$ [MPa]')
-plt.plot(x, sigma_eff(tmax, x, D_slut) / 1e6, color='C2', linewidth=2,
+plt.plot(x, sigma_eff(t_eval, x, D_slut) / 1e6, color='C2', linewidth=2,
          label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
 
-# Markera lokal effektivspänning i hålkälarna (med Kt_boj och Kt_vrid)
 plt.vlines(x_kal, seff_nom_kal, seff_lokal_slut, color='C2', linestyle=':', linewidth=1.5)
 plt.plot(x_kal, seff_lokal_slut, '^', color='C2', markersize=9, zorder=5,
          label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal_slut[0]:.1f} MPa)')
 
-# Maxgränser för plastisk deformation och utmattning
 plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', linewidth=1.6,
             label=f'Maxgräns plasticering $\\sigma_{{\\mathrm{{till}}}} = \\sigma_s/n_s$ ({(sigmas/ns)/1e6:.1f} MPa)')
 plt.axhline(sigma_a_till_u / 1e6, color='m', linestyle='--', linewidth=1.6,
@@ -317,7 +319,7 @@ plt.axhline(sigma_a_till_u / 1e6, color='m', linestyle='--', linewidth=1.6,
 plt.ylim(0, ((sigmas / ns) / 1e6) * 1.15)
 plt.xlabel('Position x [m]')
 plt.ylabel('Spänning [MPa]')
-plt.title(f'Slutgiltiga spänningar och maxgränser (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
+plt.title(f'Slutgiltiga spänningar och maxgränser – acceleration t = 0 (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
 plt.grid(True)
 plt.legend(loc='upper center', fontsize='small')
 plt.savefig(fig_mapp / "slutgiltig_spanningskontroll.png", dpi=300, bbox_inches="tight")
