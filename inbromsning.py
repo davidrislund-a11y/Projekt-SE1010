@@ -161,17 +161,17 @@ def D_axel_spk(t_vec):
 
 
 # Utmattningsdimensionering och Haigh-diagram
-def D_axel_utmattning(t_vec, x_vec, D_start):
+def D_axel_utmattning(t_vec, x_vec, D_start = 0.040):
     """
     Kontrollerar utmattning vid roterande böjning (sigma_m = 0) i både:
       1) Snittet med störst nominell böjspänning (vid bromsskivan x = bb, utan hålkäl: Kf = 1)
       2) Hålkälen vid hjullagret (x = b1, med utmattningsanvisningsfaktor Kf)
     """
-    sigma_u  = 140e6   # Utmattningsgräns rent växlande [Pa]
-    sigma_up = 130e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
+    sigma_ub  = 190e6   # Utmattningsgräns rent växlande [Pa]
+    sigma_ubp = 170e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
     Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
     nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
-    D_steg   = 0.0002  # Steglängd: 0.2 mm
+    D_steg   = 0.00004  # Steglängd: 0.04 mm
     q        = 0.74    # Känselindex [-]
     K_d      = 1.136   # Dimensionsfaktor [-]
     K_r      = 1.25    # Ytjämnhetsfaktor [-]
@@ -180,8 +180,8 @@ def D_axel_utmattning(t_vec, x_vec, D_start):
 
     # Reduktion vid bromsskivan (x = bb, utan hålkäl -> Kf = 1)
     red_bb         = 1.0 / (K_d * K_r)
-    sigma_u_red_bb = sigma_u * red_bb
-    sigma_a_max_bb = sigma_u_red_bb / nu
+    sigma_ub_red_bb = sigma_ub * red_bb
+    sigma_a_max_bb = sigma_ub_red_bb / nu
 
     D_u = D_start
     while True:
@@ -189,8 +189,8 @@ def D_axel_utmattning(t_vec, x_vec, D_start):
         Kf  = 1.0 + q * (Ktb - 1.0)
         red_kal = 1.0 / (Kf * K_d * K_r)
 
-        sigma_u_red_kal = sigma_u * red_kal
-        sigma_a_max_kal = sigma_u_red_kal / nu
+        sigma_ub_red_kal = sigma_ub * red_kal
+        sigma_a_max_kal = sigma_ub_red_kal / nu
 
         sigma_a_nom_bb  = np.max(sigma_b(T_grid, X_grid, D_u))  # Största nominella böjspänning (vid x = bb)
         sigma_a_nom_kal = np.max(sigma_b(T_grid, b1, D_u))      # Nominell böjspänning i hålkälen (vid x = b1)
@@ -201,23 +201,23 @@ def D_axel_utmattning(t_vec, x_vec, D_start):
 
     print("\n--- Utmattningsdimensionering (Haigh, inbromsning) ---")
     print(f"Formfaktor & anvisning (x = b1): Kt_boj = {Ktb:.3f}, Kf = {Kf:.3f}")
-    print(f"Bromsskiva (x = bb, Kf = 1):     sigma_a = {sigma_a_nom_bb/1e6:.1f} MPa <= {sigma_a_max_bb/1e6:.1f} MPa (sigma_u,red = {sigma_u_red_bb/1e6:.1f} MPa)")
-    print(f"Hålkäl (x = b1, med Kf):         sigma_a = {sigma_a_nom_kal/1e6:.1f} MPa <= {sigma_a_max_kal/1e6:.1f} MPa (sigma_u,red = {sigma_u_red_kal/1e6:.1f} MPa)")
+    print(f"Bromsskiva (x = bb, Kf = 1):     sigma_a = {sigma_a_nom_bb/1e6:.1f} MPa <= {sigma_a_max_bb/1e6:.1f} MPa (sigma_ub,red = {sigma_ub_red_bb/1e6:.1f} MPa)")
+    print(f"Hålkäl (x = b1, med Kf):         sigma_a = {sigma_a_nom_kal/1e6:.1f} MPa <= {sigma_a_max_kal/1e6:.1f} MPa (sigma_ub,red = {sigma_ub_red_kal/1e6:.1f} MPa)")
     print(f"Krävd axeldiameter (utmattn.):    D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
 
     # --- Koordinater för Haigh-diagram [MPa] ---
-    sm_slat = np.array([0, 130, Rm / 1e6])
-    sa_slat = np.array([sigma_u / 1e6, sigma_up / 1e6, 0])
+    sm_slat = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sa_slat = np.array([sigma_ub / 1e6, sigma_ubp / 1e6, 0])
 
     # Utan hålkäl (bromsskiva x = bb, Kf = 1)
-    sm_red_bb  = np.array([0, 130, Rm / 1e6])
-    sa_red_bb  = np.array([sigma_u_red_bb / 1e6, (sigma_up * red_bb) / 1e6, 0])
+    sm_red_bb  = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sa_red_bb  = np.array([sigma_ub_red_bb / 1e6, (sigma_ubp * red_bb) / 1e6, 0])
     sm_till_bb = sm_red_bb / nu
     sa_till_bb = sa_red_bb / nu
 
     # Med hålkäl (hjullager x = b1, med Kf)
-    sm_red_kal  = np.array([0, 130, Rm / 1e6])
-    sa_red_kal  = np.array([sigma_u_red_kal / 1e6, (sigma_up * red_kal) / 1e6, 0])
+    sm_red_kal  = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sa_red_kal  = np.array([sigma_ub_red_kal / 1e6, (sigma_ubp * red_kal) / 1e6, 0])
     sm_till_kal = sm_red_kal / nu
     sa_till_kal = sa_red_kal / nu
 
@@ -227,6 +227,7 @@ def D_axel_utmattning(t_vec, x_vec, D_start):
     plt.plot(sm_till_bb, sa_till_bb, 'b-', linewidth=2.0, label=f'Tillåten gräns bromsskiva ($n_u = {nu}$)')
     plt.plot(sm_red_kal, sa_red_kal, 'g--', linewidth=1.4, label=f'Reducerad gräns hålkäl ($x = b_1$, $K_f = {Kf:.2f}$)')
     plt.plot(sm_till_kal, sa_till_kal, 'g-', linewidth=2.0, label=f'Tillåten gräns hålkäl ($n_u = {nu}$)')
+    plt.plot([0, sigmas / 1e6], [sigmas / 1e6, 0], 'r--', linewidth=1.5, label=f'Flytgräns $R_{{p0.2}} = {sigmas/1e6:.0f}$ MPa')
 
     plt.plot(0, sigma_a_nom_bb / 1e6, 'bo', markersize=8, zorder=5,
              label=f'Arbetspunkt bromsskiva $x = b_b$ (0; {sigma_a_nom_bb/1e6:.1f} MPa)')
@@ -234,7 +235,7 @@ def D_axel_utmattning(t_vec, x_vec, D_start):
              label=f'Arbetspunkt hålkäl $x = b_1$ (0; {sigma_a_nom_kal/1e6:.1f} MPa)')
 
     plt.xlim(-15, 450)
-    plt.ylim(0, 160)
+    plt.ylim(0, 270)
     plt.xlabel('Medelspänning $\\sigma_m$ [MPa]')
     plt.ylabel('Spänningsamplitud $\\sigma_a$ [MPa]')
     plt.title(f'Haigh-diagram – inbromsning (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
@@ -251,14 +252,14 @@ x = np.linspace(0, L, 1000)
 
 D_boj, D_vrid, D_komb = D_axel(t, x)
 D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(t)
-D_u, sigma_a_till_bb_u, sigma_a_till_kal_u = D_axel_utmattning(t, x, D_komb_spk)
+D_u, sigma_a_till_bb_ub, sigma_a_till_kal_ub = D_axel_utmattning(t, x)
 
 # Slutgiltig dimensionerande diameter måste klara både plasticering och utmattning i alla snitt
 D_slut = max(D_komb, D_komb_spk, D_u)
 Ktb_u_slut = interp.Kt_boj(rho1, D_slut)
 Kf_u_slut = 1.0 + 0.74 * (Ktb_u_slut - 1.0)
-sigma_a_till_bb_slut  = (140e6 / (1.136 * 1.25)) / 2.0
-sigma_a_till_kal_slut = (140e6 / (Kf_u_slut * 1.136 * 1.25)) / 2.0
+sigma_a_till_bb_slut  = (190e6 / (1.136 * 1.25)) / 2.0
+sigma_a_till_kal_slut = (190e6 / (Kf_u_slut * 1.136 * 1.25)) / 2.0
 
 print(f"\nDimensionerande slutdiameter (inbromsning): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm)")
 
@@ -367,4 +368,5 @@ plt.legend(loc='upper center', fontsize='x-small')
 plt.savefig(fig_mapp / "slutgiltig_spanningskontroll.png", dpi=300, bbox_inches="tight")
 
 print(f"\nAlla figurer har sparats i: {fig_mapp}")
+print(Mtot(tmax,L/2))
 plt.show()

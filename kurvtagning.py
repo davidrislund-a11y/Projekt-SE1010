@@ -185,12 +185,12 @@ def D_axel_spk():
 
 
 # 3. Utmattningsdimensionering och Haigh-diagram
-def D_axel_utmattning(D_start):
-    sigma_u  = 140e6   # Utmattningsgräns rent växlande [Pa]
-    sigma_up = 130e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
+def D_axel_utmattning(D_start=0.04):
+    sigma_ub  = 190e6   # Utmattningsgräns rent växlande [Pa]
+    sigma_ubp = 170e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
     Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
     nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
-    D_steg   = 0.0005  # Steglängd: 0.5 mm
+    D_steg   = 0.00004  # Steglängd: 0.04 mm
     q        = 0.74    # Känselindex [-]
     K_d      = 1.136   # Dimensionsfaktor [-]
     K_r      = 1.25    # Ytjämnhetsfaktor [-]
@@ -202,8 +202,8 @@ def D_axel_utmattning(D_start):
         red_kal  = 1.0 / (Kf * K_d * K_r)
         red_hjul = 1.0 / (1.0 * K_d * K_r)
 
-        sa_till_kal  = (sigma_u * red_kal) / nu
-        sa_till_hjul = (sigma_u * red_hjul) / nu
+        sa_till_kal  = (sigma_ub * red_kal) / nu
+        sa_till_hjul = (sigma_ub * red_hjul) / nu
 
         sa_kal  = sigma_b(L - b1, D_u)   # Nominell böjspänning vid ytterhålkäl (x = L - b1)
         sa_hjul = sigma_b(L, D_u)        # Nominell böjspänning vid ytterhjul (x = L)
@@ -212,7 +212,7 @@ def D_axel_utmattning(D_start):
             break
         D_u += D_steg
 
-    sigma_u_red = sigma_u * red_kal
+    sigma_ub_red = sigma_ub * red_kal
     sigma_a_max = sa_till_kal
 
     print("\n--- Utmattningsdimensionering (Haigh) ---")
@@ -222,27 +222,41 @@ def D_axel_utmattning(D_start):
     print(f"Krävd axeldiameter (utmattn.): D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
 
     # Koordinater för Haigh-diagram [MPa]
-    sm_slat = np.array([0, 130, Rm / 1e6])
-    sa_slat = np.array([sigma_u / 1e6, sigma_up / 1e6, 0])
 
-    sm_red = np.array([0, 130, Rm / 1e6])
-    sa_red = np.array([sigma_u_red / 1e6, (sigma_up * red_kal) / 1e6, 0])
 
-    sm_till = sm_red / nu
-    sa_till = sa_red / nu
+    
+    sm_slat = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sa_slat = np.array([sigma_ub / 1e6, sigma_ubp / 1e6, 0])
+
+    sm_red = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sa_red = np.array([sigma_ub_red / 1e6, (sigma_ubp * red_kal) / 1e6, 0])
+
+    # 3. Tillåten utmattningskurva i hålkälen (Kf > 1)
+    sm_till_kal = sm_red / nu
+    sa_till_kal_vec = sa_red / nu
+
+    # 4. Tillåten utmattningskurva vid ytterhjulet (Kf = 1.0)
+    sa_red_hjul = np.array([sigma_ub * red_hjul / 1e6, (sigma_ubp * red_hjul) / 1e6, 0])
+    sm_till_hjul = np.array([0, sigma_ubp/1e6, Rm / 1e6]) / nu
+    sa_till_hjul_vec = sa_red_hjul / nu
 
     plt.figure('Haigh-diagram')
     plt.plot(sm_slat, sa_slat, '--', color='gray', label='Utmattningsgräns (slät provstav)')
     plt.plot(sm_red, sa_red, 'b-', linewidth=1.8, label='Reducerad utmattningsgräns (hålkäl)')
-    plt.plot(sm_till, sa_till, 'g-', linewidth=2.2, label=f'Tillåten utmattningsgräns ($n_u = {nu}$)')
+    plt.plot(sm_till_hjul, sa_till_hjul_vec, 'm-', linewidth=2.0,
+             label=f'Tillåten gräns ytterhjul ($K_f = 1$, $n_u = {nu}$)')
+    plt.plot(sm_till_kal, sa_till_kal_vec, 'g-', linewidth=2.2,
+             label=f'Tillåten gräns hålkäl ($K_f = {Kf:.2f}$, $n_u = {nu}$)')
+    plt.plot([0, sigmas / 1e6], [sigmas / 1e6, 0], 'r--', linewidth=1.5,
+             label=f'Flytgräns $R_{{p0.2}} = {sigmas/1e6:.0f}$ MPa')
 
-    plt.plot(0, sa_kal / 1e6, 'ko', markersize=8, zorder=5,
+    plt.plot(0, sa_hjul / 1e6, 'ms', markersize=8, zorder=5,
+             label=f'Arbetspunkt ytterhjul (0; {sa_hjul/1e6:.1f} MPa)')
+    plt.plot(0, sa_kal / 1e6, 'go', markersize=8, zorder=5,
              label=f'Arbetspunkt hålkäl (0; {sa_kal/1e6:.1f} MPa)')
-    plt.plot(0, sa_hjul / 1e6, 'rs', markersize=7, zorder=5,
-             label=f'Arbetspunkt ytterhjul (0; {sa_hjul/1e6:.1f} MPa, gräns {sa_till_hjul/1e6:.1f} MPa)')
-
+    
     plt.xlim(-15, 450)
-    plt.ylim(0, 160)
+    plt.ylim(0, 270)
     plt.xlabel('Medelspänning $\\sigma_m$ [MPa]')
     plt.ylabel('Spänningsamplitud $\\sigma_a$ [MPa]')
     plt.title(f'Haigh-diagram – Kurvtagning (D = {D_u*1000:.1f} mm, d = {0.6*D_u*1000:.1f} mm)')
@@ -257,9 +271,14 @@ def D_axel_utmattning(D_start):
 x = np.linspace(0, L, 1000)
 gam_vec = np.linspace(0, gamma_grans, 300)
 
+# 1. Kör samtliga dimensioneringar (plasticering utan/med spk samt utmattning)
 D_boj, D_vrid, D_komb = D_axel(x)
 D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk()
-D_slut, sigma_a_till_kal, sigma_a_till_hjul = D_axel_utmattning(max(D_komb, D_komb_spk))
+D_u, sa_till_kal_u, sa_till_hjul_u = D_axel_utmattning(D_start=0.005)
+
+# 2. Välj den största dimensionerande diametern
+D_slut = max(D_komb, D_komb_spk, D_u)
+print(f"\nDimensionerande slutdiameter (kurvtagning): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm)")
 
 # Figur 1: Yttre krafter på fordonet som funktion av fartfaktorn gamma
 plt.figure('Yttre krafter på fordonet')
@@ -357,36 +376,38 @@ plt.grid(True)
 plt.legend(loc='best', fontsize='small')
 plt.savefig(fig_mapp / "06_spanningar_med_spk.png", dpi=300, bbox_inches="tight")
 
-# Figur 8: Slutgiltig kontrollplot vid D_slut = D_u med alla maxgränser
+# 3. Slutgiltig spänningskontroll vid D_slut med samtliga maxgränser
+x_kal = np.array([b1, L - b1])
 seff_nom_kal    = sigma_eff(x_kal, D_slut) / 1e6
 seff_lokal_slut = sigma_eff_spk(x_kal, D_slut) / 1e6
 
 plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
-plt.plot(x, sigma_b(x, D_slut) / 1e6, color='C0', label='Nominell böjspänning $\\sigma_b$ [MPa]')
-plt.plot(x, tau_v(x, D_slut) / 1e6, color='C1', label='Nominell vridspänning $\\tau_v$ [MPa]')
-plt.plot(x, sigma_eff(x, D_slut) / 1e6, color='C2', linewidth=2, label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
+plt.plot(x, sigma_b(x, D_slut) / 1e6, color='C0',
+         label='Nominell böjspänning $\\sigma_b$ [MPa]')
+plt.plot(x, tau_v(x, D_slut) / 1e6, color='C1',
+         label='Nominell vridspänning $\\tau_v$ [MPa]')
+plt.plot(x, sigma_eff(x, D_slut) / 1e6, color='C2', linewidth=2,
+         label='Nominell effektivspänning $\\sigma_{\\mathrm{eff}}$ [MPa]')
 
+# Markera lokal effektivspänning i hålkälarna (med Kt_boj och Kt_vrid)
 plt.vlines(x_kal, seff_nom_kal, seff_lokal_slut, color='C2', linestyle=':', linewidth=1.5)
 plt.plot(x_kal, seff_lokal_slut, '^', color='C2', markersize=9, zorder=5,
-         label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ (max {np.max(seff_lokal_slut):.1f} MPa)')
+         label=f'Lokal effektivspänning $\\sigma_{{\\mathrm{{eff,lokal}}}}$ ({seff_lokal_slut[1]:.1f} MPa vid ytterhålkäl)')
 
+# Maxgränser för plasticering och utmattning
 plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', linewidth=1.6,
             label=f'Maxgräns plasticering $\\sigma_{{\\mathrm{{till}}}} = \\sigma_s/n_s$ ({(sigmas/ns)/1e6:.1f} MPa)')
-plt.axhline(sigma_a_till_kal / 1e6, color='m', linestyle='--', linewidth=1.6,
-            label=f'Maxgräns utmattning hålkäl ({sigma_a_till_kal/1e6:.1f} MPa)')
-plt.axhline(sigma_a_till_hjul / 1e6, color='darkorange', linestyle='-.', linewidth=1.6,
-            label=f'Maxgräns utmattning ytterhjul ({sigma_a_till_hjul/1e6:.1f} MPa)')
+plt.axhline(sa_till_hjul_u / 1e6, color='m', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning ytterhjul ({sa_till_hjul_u/1e6:.1f} MPa)')
+plt.axhline(sa_till_kal_u / 1e6, color='darkorange', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning hålkäl ({sa_till_kal_u/1e6:.1f} MPa)')
 
 plt.ylim(0, ((sigmas / ns) / 1e6) * 1.15)
-plt.xlabel('Position $x$ [m]')
+plt.xlabel('Position x [m]')
 plt.ylabel('Spänning [MPa]')
 plt.title(f'Slutgiltiga spänningar och maxgränser (D = {D_slut*1000:.1f} mm, d = {0.6*D_slut*1000:.1f} mm)')
 plt.grid(True)
 plt.legend(loc='upper left', fontsize='small')
 plt.savefig(fig_mapp / "08_slutgiltig_spanningskontroll.png", dpi=300, bbox_inches="tight")
-
-sparade_filer = sorted(p.name for p in fig_mapp.glob("*.png"))
-print(f"\nAlla {len(sparade_filer)} figurer har sparats i: {fig_mapp}")
-print("Sparade filer:", sparade_filer)
 
 plt.show()

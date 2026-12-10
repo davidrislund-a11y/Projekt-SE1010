@@ -94,7 +94,7 @@ rita_tabell(
         ["Avstånd framaxel till tyngdpunkt (TP)", "$d_f$", "600–1000 mm", "1000 mm", "1,00 m"],
         ["Avstånd bakaxel till tyngdpunkt (TP)", "$d_b$", "200–400 mm", "400 mm", "0,40 m"],
         ["Tyngdpunktens höjd över mark", "$h$", "30–60 cm", "45 cm", "0,45 m"],
-        ["Höjd mellan TP och luftmotstånd", "$h_1$", "15–25 cm", "25 cm", "0,25 m"],
+        ["Höjd mellan TP och luftmotstånd", "$h_l$", "15–25 cm", "25 cm", "0,25 m"],
     ]
 )
 
@@ -130,7 +130,7 @@ rita_tabell(
         ["Bromskraft", "$F_r,\\; F_b$", "Total bromskraft vid bakhjulen ($F_r$) samt per bromsskiva ($F_b$)", "N"],
         ["Centrifugalkraft", "$F_c$", "Radiellt utåtriktad tröghetskraft i TP vid kurvtagning", "N"],
         ["Axelnormalkrafter", "$N_F,\\; N_B$", "Total vertikal normalkraft på framaxel ($N_F$) och bakaxel ($N_B$)", "N"],
-        ["Lagerreaktioner", "$R_A,\\; R_B,\\; R_H$", "Reaktionskrafter i hjullagren vid $x = b_1$ och $x = L - b_1$", "N"],
+        ["Lagerreaktioner", "$R_A,\\; R_B,\\; R_H$", "Reaktionskrafter i hjullagren vid $x = b_l$ och $x = L - b_l$", "N"],
         ["Vertikala hjulkrafter", "$V_{fi}, V_{fy}, V_{bi}, V_{by}$", "Vertikala normalkrafter på inre ($i$) och yttre ($y$) hjul i kurva", "N"],
         ["Horisontella hjulkrafter", "$H_{fi}, H_{fy}, H_{bi}, H_{by}$", "Horisontella sidokrafter på inre ($i$) och yttre ($y$) hjul i kurva", "N"],
         ["Vridmoment", "$M_v,\\; M_{\\mathrm{motor}}$", "Vridmoment i respektive axelhalva ($M_v$) och motormoment", "Nm"],
