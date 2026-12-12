@@ -29,6 +29,15 @@ ns = 2.5         # Säkerhetsfaktor mot plastisk deformation [-]
 tmax = v / a1    # Tid till maxfart [s]
 rho1 = 0.002     # Kälradie mellan D och 0.6D [m]
 
+# Material- och utmattningsparametrar
+sigma_ub  = 190e6   # Utmattningsgräns rent växlande böjning [Pa]
+sigma_ubp = 170e6   # Pulserande utmattningsgräns (170 +- 170 MPa) [Pa]
+Rm        = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
+nu        = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
+q         = 0.74    # Känselindex [-]
+K_d       = 1.136   # Dimensionsfaktor [-]
+K_r       = 1.075   # Ytjämnhetsfaktor [-]
+
 # Yttre krafter vid acceleration (0 <= t <= tmax)
 FD = lambda t: (rå * c * A * (a1**2) * t**2) / 2 + a1 * m
 NB = lambda t: m * g - (m * g * db - 0.5 * rå * c * A * a1**2 * t**2 * (h + h1) - m * a1 * h) / (df + db)
@@ -146,19 +155,12 @@ def D_axel_spk(t_eval):
 
 
 # Utmattningsdimensionering och Haigh-diagram (Punkt V)
-def D_axel_utmattning(t_eval, D_start = 0.040):
+def D_axel_utmattning(t_eval, D_start=0.040):
     """
-    Kontrollerar utmattning vid roterande böjning (sigma_m = 0) i hålkälen x = b1,
-    med startgissning D_start = D_komb_spk, och plottar Haigh-diagrammet.
+    Beräknar minsta erforderliga diameter D_u mot utmattning vid roterande böjning
+    (sigma_m = 0) i hålkälen x = b1 och plottar Haigh-diagrammet.
     """
-    sigma_ub  = 190e6   # Utmattningsgräns rent växlande [Pa]
-    sigma_ubp = 170e6   # Pulserande utmattningsgräns (130 +- 130 MPa) [Pa]
-    Rm       = 430e6   # Brottgräns (lägre värdet i 430/510 MPa) [Pa]
-    nu       = 2.0     # Säkerhetsfaktor mot utmattning (Tabell 2)
-    D_steg   = 0.00004  # Steglängd: 0.04 mm
-    q        = 0.74    # Känselindex [-]
-    K_d      = 1.136   # Dimensionsfaktor [-]
-    K_r      = 1.25    # Ytjämnhetsfaktor [-]
+    D_steg = 0.00004  # Steglängd: 0.04 mm
 
     D_u = D_start
     while True:
@@ -182,11 +184,11 @@ def D_axel_utmattning(t_eval, D_start = 0.040):
     print(f"Krävd axeldiameter (utmattn.): D_u = {D_u*1000:.1f} mm (d = {0.6*D_u*1000:.1f} mm)")
 
     # --- Koordinater för Haigh-diagram [MPa] ---
-    sm_slat = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sm_slat = np.array([0, sigma_ubp / 1e6, Rm / 1e6])
     sa_slat = np.array([sigma_ub / 1e6, sigma_ubp / 1e6, 0])
 
     sigma_ubp_red = sigma_ubp * red
-    sm_red = np.array([0, sigma_ubp/1e6, Rm / 1e6])
+    sm_red = np.array([0, sigma_ubp / 1e6, Rm / 1e6])
     sa_red = np.array([sigma_ub_red / 1e6, sigma_ubp_red / 1e6, 0])
 
     sm_till = sm_red / nu
@@ -220,9 +222,12 @@ x = np.linspace(0, L, 1000)
 
 D_boj, D_vrid, D_komb = D_axel(t_eval, x)
 D_boj_spk, D_vrid_spk, D_komb_spk = D_axel_spk(t_eval)
-D_slut, sigma_a_till_ub = D_axel_utmattning(t_eval)
+D_u, _ = D_axel_utmattning(t_eval)
 
-print(f"\nDimensionerande slutdiameter (acceleration vid t = 0): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm)")
+# Största diameter av plasticering (inkl. spänningskoncentration) och utmattning styr
+D_slut = max(D_komb_spk, D_u)
+styrande_fall = "plasticering inkl. spänningskoncentration" if D_komb_spk >= D_u else "utmattning"
+print(f"\nDimensionerande slutdiameter (acceleration vid t = 0): D_slut = {D_slut*1000:.1f} mm (d = {0.6*D_slut*1000:.1f} mm) – styrs av {styrande_fall}")
 
 # 1. Yttre krafter under hela accelerationsförloppet
 plt.figure('Krafter (Acceleration)')
@@ -296,9 +301,13 @@ plt.grid()
 plt.legend(loc='best', fontsize='small')
 plt.savefig(fig_mapp / "spanningar_med_spk.png", dpi=300, bbox_inches="tight")
 
-# 6. Slutgiltig kontrollplot vid D_slut = D_u med båda maxgränserna (t = 0)
+# 6. Slutgiltig kontrollplot vid D_slut = max(D_komb_spk, D_u) med båda maxgränserna (t = 0)
 seff_nom_kal    = sigma_eff(t_eval, x_kal, D_slut) / 1e6
 seff_lokal_slut = sigma_eff_spk(t_eval, x_kal, D_slut) / 1e6
+
+Ktb_slut = interp.Kt_boj(rho1, D_slut)
+Kf_slut  = 1.0 + q * (Ktb_slut - 1.0)
+sigma_a_till_slut = (sigma_ub / (Kf_slut * K_d * K_r)) / nu
 
 plt.figure('Slutgiltig spänningskontroll (vid D_slut)')
 plt.plot(x, sigma_b(t_eval, x, D_slut) / 1e6, color='C0',
@@ -314,8 +323,8 @@ plt.plot(x_kal, seff_lokal_slut, '^', color='C2', markersize=9, zorder=5,
 
 plt.axhline((sigmas / ns) / 1e6, color='r', linestyle='--', linewidth=1.6,
             label=f'Maxgräns plasticering $\\sigma_{{\\mathrm{{till}}}} = \\sigma_s/n_s$ ({(sigmas/ns)/1e6:.1f} MPa)')
-plt.axhline(sigma_a_till_ub / 1e6, color='m', linestyle='--', linewidth=1.6,
-            label=f'Maxgräns utmattning $\\sigma_{{a,\\mathrm{{till}}}} = \\sigma_{{u,\\mathrm{{red}}}}/n_u$ ({sigma_a_till_ub/1e6:.1f} MPa)')
+plt.axhline(sigma_a_till_slut / 1e6, color='m', linestyle='--', linewidth=1.6,
+            label=f'Maxgräns utmattning $\\sigma_{{a,\\mathrm{{till}}}} = \\sigma_{{u,\\mathrm{{red}}}}/n_u$ ({sigma_a_till_slut/1e6:.1f} MPa)')
 
 plt.ylim(0, ((sigmas / ns) / 1e6) * 1.15)
 plt.xlabel('Position x [m]')

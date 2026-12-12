@@ -174,7 +174,7 @@ def D_axel_utmattning(t_vec, x_vec, D_start = 0.040):
     D_steg   = 0.00004  # Steglängd: 0.04 mm
     q        = 0.74    # Känselindex [-]
     K_d      = 1.136   # Dimensionsfaktor [-]
-    K_r      = 1.25    # Ytjämnhetsfaktor [-]
+    K_r      = 1.075    # Ytjämnhetsfaktor [-]
     T_grid   = np.asarray(t_vec)[:, None]
     X_grid   = np.asarray(x_vec)[None, :]
 

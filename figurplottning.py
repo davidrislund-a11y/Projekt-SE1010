@@ -34,7 +34,7 @@ def rita_tabell(filnamn, kolumner, rader, kolumnbredder, radhojd=0.42, font_size
 
     x_pos = 0.0
     for j, (kol_namn, bredd) in enumerate(zip(kolumner, kolumnbredder)):
-        ha = 'center' if j > 0 and j < len(kolumner) - 1 else 'left'
+        ha = 'center' if 0 < j < len(kolumner) - 1 else 'left'
         x_text = x_pos + bredd / 2 if ha == 'center' else x_pos + 0.12
         ax.text(x_text, y_rad + radhojd / 2, kol_namn, fontsize=font_size,
                 fontweight='bold', va='center', ha=ha, color='#0F172A', zorder=4)
@@ -75,17 +75,17 @@ def rita_tabell(filnamn, kolumner, rader, kolumnbredder, radhojd=0.42, font_size
     print(f"Sparade {ut_sokvag} ({fig_bredd:.1f} x {fig_hojd:.1f} tum)")
 
 
-# --- TABELL 1 ---
+# --- TABELL 2.1: Fordon och körförhållanden ---
 rita_tabell(
     filnamn="Tabell_1_Fordon.png",
     kolumner=["Parameter", "Beteckning", "Tillåtet intervall", "Valt basvärde", "SI-värde i modell"],
     kolumnbredder=[3.6, 1.3, 1.9, 1.9, 1.9],
     rader=[
         ["Maxfart vid körning rakt fram", "$v$", "70–120 km/h", "120 km/h", "33,33 m/s"],
-        ["Kurvradie vid kurvtagning", "$R$", "5–15 m", "5 m", "5 m"],
-        ["Hastighetsfaktor vid kurvtagning", "$\\gamma$", "Ska bestämmas", "Beräknas (< 1)", "–"],
+        ["Kurvradie vid kurvtagning", "$R$", "5–15 m", "10 m", "10 m"],
+        ["Hastighetsfaktor vid kurvtagning", "$\\gamma$", "Ska bestämmas (< 1)", "Beräknas", "0,296"],
         ["Maximal acceleration", "$a_1$", "6 m/s²", "6,0 m/s²", "6,0 m/s²"],
-        ["Maximal retardation (inbromsning)", "$-a_2$", "15 m/s²", "15,0 m/s²", "15,0 m/s²"],
+        ["Maximal retardation (inbromsning)", "$a_2$", "15 m/s²", "15,0 m/s²", "15,0 m/s²"],
         ["Fordonets massa inkl. förare", "$m$", "100–200 kg", "200 kg", "200 kg"],
         ["Luftmotståndskoefficient", "$c$", "0,2–0,4", "0,4", "0,4"],
         ["Fordonets frontarea", "$A$", "0,4–0,6 m²", "0,6 m²", "0,6 m²"],
@@ -93,12 +93,12 @@ rita_tabell(
         ["Tyngdacceleration", "$g$", "Fysikalisk konstant", "9,81 m/s²", "9,81 m/s²"],
         ["Avstånd framaxel till tyngdpunkt (TP)", "$d_f$", "600–1000 mm", "1000 mm", "1,00 m"],
         ["Avstånd bakaxel till tyngdpunkt (TP)", "$d_b$", "200–400 mm", "400 mm", "0,40 m"],
-        ["Tyngdpunktens höjd över mark", "$h$", "30–60 cm", "45 cm", "0,45 m"],
+        ["Tyngdpunktens höjd över mark", "$h_g$", "30–60 cm", "45 cm", "0,45 m"],
         ["Höjd mellan TP och luftmotstånd", "$h_l$", "15–25 cm", "25 cm", "0,25 m"],
     ]
 )
 
-# --- TABELL 2 ---
+# --- TABELL 2.2: Geometriska parametrar och säkerhetsfaktorer ---
 rita_tabell(
     filnamn="Tabell_2_Bakaxel.png",
     kolumner=["Parameter", "Beteckning", "Tillåtet intervall", "Valt basvärde", "SI-värde i modell"],
@@ -107,55 +107,56 @@ rita_tabell(
         ["Bakaxelns totallängd", "$L$", "1000–1200 mm", "1100 mm", "1,10 m"],
         ["Hjullagerposition från axelände", "$b_1$", "100–200 mm", "150 mm", "0,15 m"],
         ["Hjuldiameter", "$d_h$", "240–400 mm", "400 mm", "0,40 m"],
-        ["Bromsskivornas position från axelände", "$b_b$", "$< b_1$", "< 150 mm", "m"],
-        ["Bromsbackens angreppsradie", "$r_b$", "$< 0,35\\,d_h$", "< 140 mm", "m"],
-        ["Drevets position längs axeln", "$b_d$", "Mellan $b_1$ och $L/2$", "150–550 mm", "m"],
-        ["Drevets radie", "$r_d$", "$< 0,4\\,d_h$", "< 160 mm", "m"],
-        ["Bakaxelns huvuddiameter (mittparti)", "$D$", "Ska bestämmas", "Dimensioneras", "m"],
-        ["Axeldiameter vid hjul och lager", "$d$", "$0,6\\,D$", "$0,6\\,D$", "m"],
+        ["Bromsskivornas position från axelände", "$b_b$", "$< b_1$", "75 mm", "0,075 m"],
+        ["Bromsbackens angreppsradie", "$r_b$", "$< 0,35\\,d_h$", "120 mm", "0,12 m"],
+        ["Drevets position längs axeln", "$b_d$", "Mellan $b_1$ och $L/2$", "550 mm ($L/2$)", "0,55 m"],
+        ["Drevets radie", "$r_d$", "$< 0,4\\,d_h$", "Ej modell.", "–"],
+        ["Bakaxelns huvuddiameter (mittparti)", "$D$", "Ska bestämmas", "Dimensioneras", "Dimensioneras (m)"],
+        ["Axeldiameter vid hjul och lager", "$d$", "$0,6\\,D$", "$0,6\\,D$", "$0,6\\,D$ (m)"],
         ["Kälradie vid dimensionsövergång", "$\\rho_1$", "1–4 mm", "2,0 mm", "0,002 m"],
         ["Säkerhetsfaktor mot plasticering", "$n_s$", "2,5", "2,5", "2,5"],
         ["Säkerhetsfaktor mot utmattning", "$n_u$", "2,0", "2,0", "2,0"],
     ]
 )
 
-# --- TABELL 3 ---
+# --- TABELL 2.3: Beteckningar för yttre krafter, snittstorheter och spänningar ---
 rita_tabell(
     filnamn="Tabell_3_Beteckningar.png",
     kolumner=["Storhet", "Beteckning", "Beskrivning och verkningsriktning", "Enhet"],
-    kolumnbredder=[2.7, 2.1, 5.1, 1.2],
+    kolumnbredder=[2.7, 2.3, 5.1, 1.2],
     rader=[
         ["Luftmotståndskraft", "$F_L$", "Horisontell bromsande aerodynamisk kraft på fordonet", "N"],
         ["Drivkraft", "$F_D$", "Total framåtriktad friktionskraft mellan bakhjul och vägbana", "N"],
         ["Bromskraft", "$F_r,\\; F_b$", "Total bromskraft vid bakhjulen ($F_r$) samt per bromsskiva ($F_b$)", "N"],
         ["Centrifugalkraft", "$F_c$", "Radiellt utåtriktad tröghetskraft i TP vid kurvtagning", "N"],
         ["Axelnormalkrafter", "$N_F,\\; N_B$", "Total vertikal normalkraft på framaxel ($N_F$) och bakaxel ($N_B$)", "N"],
-        ["Lagerreaktioner", "$R_A,\\; R_B,\\; R_H$", "Reaktionskrafter i hjullagren vid $x = b_l$ och $x = L - b_l$", "N"],
+        ["Lagerreaktioner", "$R_A, R_B, R_H, R_{vi}, R_{vy}$", "Reaktionskrafter i hjullagren vid $x = b_1$ och $x = L - b_1$", "N"],
         ["Vertikala hjulkrafter", "$V_{fi}, V_{fy}, V_{bi}, V_{by}$", "Vertikala normalkrafter på inre ($i$) och yttre ($y$) hjul i kurva", "N"],
         ["Horisontella hjulkrafter", "$H_{fi}, H_{fy}, H_{bi}, H_{by}$", "Horisontella sidokrafter på inre ($i$) och yttre ($y$) hjul i kurva", "N"],
         ["Vridmoment", "$M_v,\\; M_{\\mathrm{motor}}$", "Vridmoment i respektive axelhalva ($M_v$) och motormoment", "Nm"],
-        ["Tvärkrafter", "$T_y,\\; T_z$", "Inre tvärkrafter längs axeln i horisontal- ($y$) och vertikalplan ($z$)", "N"],
+        ["Normal- och tvärkrafter", "$N_x,\\; T_y,\\; T_z$", "Inre axialkraft ($N_x$) samt tvärkrafter i $y$- och $z$-led", "N"],
         ["Böjmoment", "$M_y,\\; M_z,\\; M_{\\mathrm{tot}}$", "Böjmoment kring $y$- och $z$-axel samt resulterande böjmoment", "Nm"],
-        ["Normal- och skjuvspänning", "$\\sigma_b,\\; \\tau_v$", "Nominell böjnormalspänning och vridskjuvspänning i ytterfiber", "Pa / MPa"],
-        ["Effektivspänning", "$\\sigma_{\\mathrm{eff}}$", "Jämförelsespänning enligt von Mises flytkriterium", "Pa / MPa"],
-        ["Spänningskoncentration", "$K_t,\\; K_f$", "Geometrisk formfaktor ($K_t$) och utmattningsanvisningsfaktor ($K_f$)", "–"],
+        ["Normal- och skjuvspänning", "$\\sigma_b,\\; \\sigma_n,\\; \\tau_v$", "Nominell böj-, axial- och vridskjuvspänning i ytterfiber", "Pa / MPa"],
+        ["Effektivspänning", "$\\sigma_{\\mathrm{eff}}$", "Effektivspänning enligt von Mises flytkriterium", "Pa / MPa"],
+        ["Spänningskoncentration", "$K_t,\\; K_f$", "Geometrisk formfaktor ($K_t$) och anvisningsfaktor ($K_f$)", "–"],
     ]
 )
 
-# --- TABELL 4 ---
+# --- TABELL 2.4: Materialdata och reduktionsfaktorer ---
 rita_tabell(
     filnamn="Tabell_4_Materialdata.png",
     kolumner=["Material- / utmattningsparameter", "Beteckning", "Tabellvärde", "SI-värde i modell", "Källa / kommentar"],
-    kolumnbredder=[3.3, 1.6, 1.8, 1.8, 2.7],
+    kolumnbredder=[3.3, 1.7, 1.8, 1.8, 2.8],
     rader=[
         ["Sträckgräns (0,2-gräns)", "$R_{p0.2},\\; \\sigma_s$", "250 MPa", "$250 \\cdot 10^6$ Pa", "Ståltabell, SS 141450-1"],
         ["Brottgräns", "$R_m$", "430 / 510 MPa", "$430 \\cdot 10^6$ Pa", "Konservativt (lägre värde)"],
-        ["Utmattningsgräns, rent växlande", "$\\sigma_u$", "$\\pm 140$ MPa", "$140 \\cdot 10^6$ Pa", "Slät provstav ($\\sigma_m = 0$)"],
-        ["Utmattningsgräns, pulserande drag", "$\\sigma_{up}$", "$130 \\pm 130$ MPa", "$130 \\cdot 10^6$ Pa", "Brytpunkt i Haigh-diagram"],
+        ["Utmattningsgräns, rent växlande böj.", "$\\sigma_{ub}$", "$\\pm 190$ MPa", "$190 \\cdot 10^6$ Pa", "Slät provstav ($\\sigma_m = 0$)"],
+        ["Utmattningsgräns, pulserande böj.", "$\\sigma_{ubp}$", "$170 \\pm 170$ MPa", "$170 \\cdot 10^6$ Pa", "Brytpunkt i Haigh-diagram"],
         ["Tillåten spänning mot plasticering", "$\\sigma_{\\mathrm{till}}$", "$\\sigma_s / n_s$", "$100 \\cdot 10^6$ Pa", "Med säkerhetsfaktor $n_s = 2,5$"],
         ["Känselindex (anvisningskänslighet)", "$q$", "0,74", "0,74", "$R_m = 430$ MPa, $\\rho_1 = 2$ mm"],
         ["Dimensionsfaktor", "$K_d$", "1,136", "1,136", "Formelsamling (klenare del $d$)"],
-        ["Ytjämnhetsfaktor", "$K_r$", "1,25", "1,25", "Antagen svarvad yta i hålkäl"],
+        ["Ytjämnhetsfaktor", "$K_r$", "1,075", "1,075", "Antagen svarvad yta i hålkäl"],
+        ["Formfaktorkonstanter, dragning", "$A_{\\mathrm{drag}},\\; b_{\\mathrm{drag}}$", "1,0046; −0,2883", "–", "Interpolerat, Figur C-1"],
         ["Formfaktorkonstanter, böjning", "$A_{\\mathrm{böj}},\\; b_{\\mathrm{böj}}$", "0,9285; −0,2671", "–", "Interpolerat, Figur C-2"],
         ["Formfaktorkonstanter, vridning", "$A_{\\mathrm{vrid}},\\; b_{\\mathrm{vrid}}$", "0,8562; −0,2351", "–", "Interpolerat, Figur C-3"],
     ]

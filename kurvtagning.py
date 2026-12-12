@@ -193,7 +193,7 @@ def D_axel_utmattning(D_start=0.04):
     D_steg   = 0.00004  # Steglängd: 0.04 mm
     q        = 0.74    # Känselindex [-]
     K_d      = 1.136   # Dimensionsfaktor [-]
-    K_r      = 1.25    # Ytjämnhetsfaktor [-]
+    K_r      = 1.075    # Ytjämnhetsfaktor [-]
 
     D_u = D_start
     while True:
